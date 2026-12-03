@@ -44,7 +44,7 @@ system:
 | macOS (Intel and Apple Silicon) | `UwUNotes-macos-universal.dmg`                             |
 | Ubuntu, Debian, Mint            | `UwUNotes-linux-x64.deb` (ARM: `UwUNotes-linux-arm64.deb`) |
 | Fedora, openSUSE                | `UwUNotes-linux-x64.rpm` (ARM: `UwUNotes-linux-arm64.rpm`) |
-| Arch, Manjaro                   | from the AUR: `yay -S uwunotes-bin`                        |
+| Arch, CachyOS, Manjaro          | UwUNotes' own pacman repository — see [Linux](#linux)      |
 | Any Linux, nothing installed    | `UwUNotes-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)    |
 
 The names carry no version, so
@@ -183,16 +183,30 @@ WebKitGTK 4.1, the browser engine the editor draws in, as a dependency:
 sudo apt install ./UwUNotes-linux-x64.deb      # Debian, Ubuntu, Mint
 sudo dnf install ./UwUNotes-linux-x64.rpm      # Fedora
 sudo zypper install ./UwUNotes-linux-x64.rpm   # openSUSE
-yay -S uwunotes-bin                            # Arch, Manjaro (AUR)
 ```
 
 (`-arm64` instead of `-x64` on an ARM machine.) The `.deb` and the `.rpm`
 **update themselves**: **Install and restart** downloads the new package, checks
 its signature, and hands it to `dpkg` or `rpm` through `pkexec`, which asks for
-your password; then UwUNotes restarts. The AUR package is updated by pacman like
-everything else from the AUR — the editor only tells you there is a new version.
-Removing it is your package manager's job too: `sudo apt remove uwunotes`,
-`sudo dnf remove uwunotes`, `sudo pacman -R uwunotes-bin`.
+your password; then UwUNotes restarts. Removing it is your package manager's
+job too: `sudo apt remove uwunotes`, `sudo dnf remove uwunotes`,
+`sudo pacman -R uwunotes-bin`.
+
+**On Arch and everything built on it** (CachyOS, EndeavourOS, Manjaro) UwUNotes
+comes from its own pacman repository, because the AUR takes no new accounts at
+the moment. Every finished release builds it, signs it and puts it on the
+`pacman` branch of this repository. Once, to trust its key and add it:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MinifyX/UwUNotes-Client/main/packaging/pacman/uwunotes.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key 6BF2550167F18AD8081D028206699D478EAE4122
+printf '\n[uwunotes]\nServer = https://raw.githubusercontent.com/MinifyX/UwUNotes-Client/pacman/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu uwunotes-bin
+```
+
+The fingerprint is `6BF2 5501 67F1 8AD8 081D  0282 0669 9D47 8EAE 4122`; check it
+against the one here rather than against the key you just downloaded. From then
+on `sudo pacman -Syu` updates UwUNotes with everything else.
 
 **The portable folder** — nothing installed, nothing needs root. Unpack it
 anywhere and start it from there:
@@ -311,7 +325,7 @@ hand one more time and run it over your installation; from that one on the
 editor does the looking.
 
 On a Mac, in the portable Linux folder, in a copy the old Linux setup installed
-and in the AUR package the strip says the same but has no **Install and
+and in the pacman package the strip says the same but has no **Install and
 restart**: what those download is a disk image or an archive, not a program the
 editor can run, or something pacman looks after. The new version is a download
 from the releases page, as described under [macOS](#macos) and [Linux](#linux).
@@ -478,7 +492,7 @@ herunter:
 | macOS (Intel und Apple Silicon) | `UwUNotes-macos-universal.dmg`                             |
 | Ubuntu, Debian, Mint            | `UwUNotes-linux-x64.deb` (ARM: `UwUNotes-linux-arm64.deb`) |
 | Fedora, openSUSE                | `UwUNotes-linux-x64.rpm` (ARM: `UwUNotes-linux-arm64.rpm`) |
-| Arch, Manjaro                   | aus dem AUR: `yay -S uwunotes-bin`                         |
+| Arch, CachyOS, Manjaro          | UwUNotes' eigenes pacman-Repo — siehe [Linux](#linux-1)    |
 | Jedes Linux, ohne Installation  | `UwUNotes-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)    |
 
 Die Namen tragen keine Version, also ist
@@ -627,17 +641,31 @@ Abhängigkeit mit:
 sudo apt install ./UwUNotes-linux-x64.deb      # Debian, Ubuntu, Mint
 sudo dnf install ./UwUNotes-linux-x64.rpm      # Fedora
 sudo zypper install ./UwUNotes-linux-x64.rpm   # openSUSE
-yay -S uwunotes-bin                            # Arch, Manjaro (AUR)
 ```
 
 (`-arm64` statt `-x64` auf einem ARM-Rechner.) Das `.deb` und das `.rpm`
 **aktualisieren sich selbst**: **Installieren und neu starten** lädt das neue
 Paket, prüft seine Signatur und gibt es über `pkexec` an `dpkg` oder `rpm`, das
-nach deinem Passwort fragt; danach startet UwUNotes neu. Das AUR-Paket
-aktualisiert pacman wie alles aus dem AUR — der Editor sagt nur, dass es etwas
-Neues gibt. Entfernen ist ebenfalls Sache des Paketmanagers:
-`sudo apt remove uwunotes`, `sudo dnf remove uwunotes`,
+nach deinem Passwort fragt; danach startet UwUNotes neu. Entfernen ist ebenfalls
+Sache des Paketmanagers: `sudo apt remove uwunotes`, `sudo dnf remove uwunotes`,
 `sudo pacman -R uwunotes-bin`.
+
+**Unter Arch und allem, was darauf aufbaut** (CachyOS, EndeavourOS, Manjaro)
+kommt UwUNotes aus einem eigenen pacman-Repository, weil das AUR gerade keine
+neuen Konten annimmt. Jedes fertige Release baut es, signiert es und legt es auf
+den Branch `pacman` dieses Repositorys. Einmal den Schlüssel vertrauen und das
+Repo eintragen:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MinifyX/UwUNotes-Client/main/packaging/pacman/uwunotes.asc | sudo pacman-key --add -
+sudo pacman-key --lsign-key 6BF2550167F18AD8081D028206699D478EAE4122
+printf '\n[uwunotes]\nServer = https://raw.githubusercontent.com/MinifyX/UwUNotes-Client/pacman/$arch\n' | sudo tee -a /etc/pacman.conf
+sudo pacman -Syu uwunotes-bin
+```
+
+Der Fingerabdruck ist `6BF2 5501 67F1 8AD8 081D  0282 0669 9D47 8EAE 4122`;
+vergleich ihn mit dem hier, nicht mit dem Schlüssel, den du gerade geladen hast.
+Ab dann aktualisiert `sudo pacman -Syu` UwUNotes mit allem anderen.
 
 **Der portable Ordner** — nichts wird installiert, nichts braucht root. Irgendwo
 entpacken und von dort starten:
@@ -757,7 +785,7 @@ Setup einmal von Hand herunter und installier es über die vorhandene Version; a
 dieser Installation schaut der Editor selbst nach.
 
 Auf dem Mac, im portablen Linux-Ordner, in einer Kopie vom alten Linux-Setup und
-im AUR-Paket sagt der Streifen dasselbe, hat aber kein **Installieren und neu
+im pacman-Paket sagt der Streifen dasselbe, hat aber kein **Installieren und neu
 starten**: Was diese herunterladen, ist ein Image oder ein Archiv, kein
 Programm, das der Editor starten kann, oder etwas, um das sich pacman kümmert.
 Die neue Version ist dort ein Download von der Releases-Seite, wie unter

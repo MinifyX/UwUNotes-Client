@@ -156,7 +156,7 @@ Everything is on the
 names that stay the same from release to release: a setup for Windows x64
 (`UwUNotes-windows-x64-setup.exe`) and one for Windows on ARM, one DMG for every
 Mac (`UwUNotes-macos-universal.dmg`), a `.deb` and an `.rpm` for x64 and arm64
-Linux, `uwunotes-bin` on the AUR, and a portable folder for any other Linux.
+Linux, `uwunotes-bin` from UwUNotes' own pacman repository for Arch, and a portable folder for any other Linux.
 On Windows the setup puts
 the editor in `%LOCALAPPDATA%\Programs\UwUNotes` without asking for an
 administrator, and it takes itself off again through Windows' own list of
