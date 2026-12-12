@@ -52,6 +52,10 @@ const PROG_ID_KEY: &str = r"Software\Classes\UwUNotes.Text";
 const APPLICATION_KEY: &str = r"Software\Classes\Applications\UwUNotes.exe";
 const CAPABILITIES_KEY: &str = r"Software\UwUNotes\Capabilities";
 const REGISTERED_APPLICATIONS_KEY: &str = r"Software\RegisteredApplications";
+/// "Mit UwUNotes öffnen" on the right-click menu of every file, whatever its
+/// type. Windows 11 lists classic verbs like this one under "Show more
+/// options"; the first level takes a signed package with an IExplorerCommand.
+const CONTEXT_MENU_KEY: &str = r"Software\Classes\*\shell\UwUNotes";
 /// The extensions UwUNotes shows up for under "Open with" — the same kinds of
 /// file the Linux desktop entry lists as MIME types, plus what Windows people
 /// open in Notepad++.
@@ -552,6 +556,15 @@ fn register_file_types(layout: &Layout, app: &Path) -> Result<(), String> {
     )?;
     let supported = layout.create(&format!(r"{APPLICATION_KEY}\SupportedTypes"))?;
 
+    let menu = layout.create(CONTEXT_MENU_KEY)?;
+    write(&menu, "", "Mit UwUNotes öffnen")?;
+    write(&menu, "Icon", &icon)?;
+    write(
+        &layout.create(&format!(r"{CONTEXT_MENU_KEY}\command"))?,
+        "",
+        &command,
+    )?;
+
     let capabilities = layout.create(CAPABILITIES_KEY)?;
     write(&capabilities, "ApplicationName", PRODUCT)?;
     write(
@@ -608,6 +621,7 @@ fn unregister_file_types(layout: &Layout) {
     layout.remove_tree(PROG_ID_KEY);
     layout.remove_tree(APPLICATION_KEY);
     layout.remove_tree(CAPABILITIES_KEY);
+    layout.remove_tree(CONTEXT_MENU_KEY);
     if !layout.sandbox {
         system::associations_changed();
     }
@@ -854,6 +868,19 @@ mod tests {
                 .unwrap(),
             CAPABILITIES_KEY
         );
+        let menu = layout
+            .open(CONTEXT_MENU_KEY)
+            .expect("the right-click entry for every file");
+        assert_eq!(
+            menu.get_value::<String, _>("").unwrap(),
+            "Mit UwUNotes öffnen"
+        );
+        assert!(layout
+            .open(&format!(r"{CONTEXT_MENU_KEY}\command"))
+            .expect("what the entry runs")
+            .get_value::<String, _>("")
+            .unwrap()
+            .ends_with(r#"\UwUNotes.exe" "%1""#));
 
         let percents: Vec<f64> = steps.iter().map(|step| step.percent).collect();
         assert!(
@@ -929,6 +956,7 @@ mod tests {
         assert!(layout.existing().is_none());
         assert!(layout.open(PROG_ID_KEY).is_none());
         assert!(layout.open(APPLICATION_KEY).is_none());
+        assert!(layout.open(CONTEXT_MENU_KEY).is_none());
         assert!(layout
             .open(r"Software\Classes\.txt\OpenWithProgids")
             .is_some_and(|key| key.get_raw_value(PROG_ID).is_err()));
