@@ -16,7 +16,8 @@
 import { ChangeSet, EditorState, type ChangeSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { allDocs, getDoc, setDocState, type DocId } from './documents';
-import { compileSearch, expandReplacement, REPLACE_CAP } from './find';
+import { compileSearch, expandDollars, REPLACE_CAP } from './find';
+import { expandReplacement, parseReplacement } from './simple-pattern';
 import { t } from './i18n';
 import { toast } from './toast';
 import { allViews } from './views';
@@ -44,7 +45,10 @@ export function emptyRule(): Rule {
   };
 }
 
-/** The one place a row becomes a search. Plain text unless `regex` is set. */
+/**
+ * The one place a row becomes a search. Without `regex` a row is the find
+ * bar's simple notation: plain text, or blocks such as `{Zahl}`.
+ */
 export function compileRule(rule: Rule) {
   return compileSearch({
     query: rule.find,
@@ -89,6 +93,7 @@ export function runRules(state: EditorState, rules: readonly Rule[], ranges: Ran
       continue;
     }
     const specs: ChangeSpec[] = [];
+    const replacement = replacerFor(rule, current);
     for (const range of ranges) {
       // Typed as plain offsets; a regex cursor also hands out its match.
       const cursor = query.getCursor(current, range.from, range.to) as Iterator<{
@@ -104,7 +109,7 @@ export function runRules(state: EditorState, rules: readonly Rule[], ranges: Ran
         specs.push({
           from: hit.from,
           to: hit.to,
-          insert: expandReplacement(rule.replace, hit.match),
+          insert: replacement(hit, specs.length),
         });
       }
     }
@@ -120,6 +125,21 @@ export function runRules(state: EditorState, rules: readonly Rule[], ranges: Ran
     }));
   }
   return { changes, counts, total, capped: false };
+}
+
+type RuleHit = { from: number; to: number; match?: RegExpExecArray };
+
+/** What a row puts in place of a hit, the same way the find bar would. */
+function replacerFor(rule: Rule, state: EditorState): (hit: RuleHit, index: number) => string {
+  if (rule.regex)
+    return (hit) => (hit.match ? expandDollars(rule.replace, hit.match) : rule.replace);
+  let pieces: ReturnType<typeof parseReplacement> | null = null;
+  return (hit, index) => {
+    const match = hit.match ?? [state.sliceDoc(hit.from, hit.to)];
+    // Groups are the same for every hit of one row, so parse once.
+    pieces ??= parseReplacement(rule.replace, match.length - 1);
+    return expandReplacement(pieces, match, index, false);
+  };
 }
 
 /** Why each row cannot be used, or `null`. Off and empty rows are fine. */

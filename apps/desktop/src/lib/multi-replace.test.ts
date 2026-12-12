@@ -47,6 +47,17 @@ describe('running a list of rules', () => {
     ).toBe('12.12.2026');
   });
 
+  it('understands the simple notation of the find bar without regex', () => {
+    expect(
+      run('GigabitEthernet0/1 GigabitEthernet1/12', [
+        rule('GigabitEthernet{Zahl}/{Zahl}', 'Gi{1}/{2}'),
+      ]).text,
+    ).toBe('Gi0/1 Gi1/12');
+    expect(run('a a a', [rule('a', 'n{Nr}')]).text).toBe('n1 n2 n3');
+    // `$` means nothing outside regex mode.
+    expect(run('a', [rule('a', '$1')]).text).toBe('$1');
+  });
+
   it('skips rows that are off or empty', () => {
     const result = run('aaa', [rule('a', 'b', { enabled: false }), rule('', 'x')]);
     expect(result.text).toBe('aaa');

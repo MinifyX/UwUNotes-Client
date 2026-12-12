@@ -33,6 +33,14 @@ import { emitNyu } from './nyu-events';
 import { toast } from './toast';
 import { activeView } from './views';
 import { activeDocId } from './workspace';
+import {
+  compileSimpleSafe,
+  expandReplacement,
+  matchCase,
+  nearMisses,
+  parseReplacement,
+  type NearMiss,
+} from './simple-pattern';
 
 /**
  * How many matches the readout is willing to count.
@@ -118,14 +126,51 @@ export type FindState = {
   wrapped: boolean;
   /** An unusable search expression, in words. Never thrown. */
   error: string | null;
+  /** „Fehler“ → „warnung“ writes „Warnung“. */
+  preserveCase: boolean;
+  /** What „Alle ersetzen“ would do, match by match; only while replacing. */
+  preview: readonly PreviewRow[];
+  /** Lines that almost match, when nothing does. Simple mode only. */
+  nearMisses: readonly NearMiss[];
 };
+
+/** One match in the replace preview. */
+export type PreviewRow = {
+  from: number;
+  to: number;
+  /** 1-based. */
+  line: number;
+  /** The line's text, cut at {@link PREVIEW_LINE}. */
+  text: string;
+  /** The match inside `text`. */
+  start: number;
+  end: number;
+  insert: string;
+  /** Unticked: „Alle ersetzen“ leaves it alone. */
+  skipped: boolean;
+};
+
+/** Rows the preview lists; the count above it still says how many there are. */
+export const PREVIEW_CAP = 300;
+const PREVIEW_LINE = 400;
+
+/** Einfach or Regex, remembered: whichever the user took last is what they want next. */
+const MODE_KEY = 'uwunotes.find.regex';
+
+function storedRegex(): boolean {
+  try {
+    return window.localStorage.getItem(MODE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
 
 const EMPTY: FindState = {
   open: false,
   replace: false,
   query: '',
   replacement: '',
-  regex: false,
+  regex: storedRegex(),
   caseSensitive: false,
   wholeWord: false,
   inSelection: false,
@@ -134,13 +179,23 @@ const EMPTY: FindState = {
   capped: false,
   wrapped: false,
   error: null,
+  preserveCase: false,
+  preview: [],
+  nearMisses: [],
 };
 
 /** What {@link updateFind} is allowed to change: the inputs, never the results. */
 export type FindPatch = Partial<
   Pick<
     FindState,
-    'replace' | 'query' | 'replacement' | 'regex' | 'caseSensitive' | 'wholeWord' | 'inSelection'
+    | 'replace'
+    | 'query'
+    | 'replacement'
+    | 'regex'
+    | 'caseSensitive'
+    | 'wholeWord'
+    | 'inSelection'
+    | 'preserveCase'
   >
 >;
 
@@ -221,6 +276,12 @@ export function compileSearch(options: SearchOptions): {
   error: string | null;
 } {
   if (!options.query) return { query: null, error: null };
+  if (!options.regex) {
+    // Einfach: blocks become a regular expression, plain text stays plain.
+    const simple = compileSimpleSafe(options.query);
+    if (simple && 'error' in simple) return { query: null, error: simple.error };
+    if (simple) return compileSearch({ ...options, query: simple.source, regex: true });
+  }
   if (options.regex) {
     try {
       new RegExp(options.query);
@@ -296,6 +357,18 @@ function measure(pattern: string, caseSensitive: boolean): boolean {
     if (performance.now() - started > PROBE_BUDGET_MS) return true;
   }
   return false;
+}
+
+/**
+ * The options as a regex engine needs them: an Einfach pattern with blocks
+ * goes to Rust as the regular expression it stands for. Errors are left for
+ * {@link compileSearch} to report.
+ */
+export function engineOptions(options: SearchOptions): SearchOptions {
+  if (options.regex) return options;
+  const simple = compileSimpleSafe(options.query);
+  if (!simple || 'error' in simple) return options;
+  return { ...options, query: simple.source, regex: true };
 }
 
 function compileCurrent() {
@@ -385,7 +458,13 @@ function stopPolling() {
   counted = null;
 }
 
-type Tally = Pick<FindState, 'matches' | 'current' | 'capped' | 'error' | 'wrapped'>;
+type Tally = Pick<
+  FindState,
+  'matches' | 'current' | 'capped' | 'error' | 'wrapped' | 'preview' | 'nearMisses'
+>;
+
+const NO_ROWS: readonly PreviewRow[] = [];
+const NO_MISSES: readonly NearMiss[] = [];
 
 function applyTally(tally: Tally) {
   if (
@@ -393,19 +472,67 @@ function applyTally(tally: Tally) {
     tally.current === current.current &&
     tally.capped === current.capped &&
     tally.error === current.error &&
-    tally.wrapped === current.wrapped
+    tally.wrapped === current.wrapped &&
+    tally.preview === current.preview &&
+    tally.nearMisses === current.nearMisses
   ) {
     return;
   }
   commit({ ...current, ...tally });
 }
 
+/**
+ * Matches the user unticked in the preview, by offset, and the document state
+ * those offsets belong to. Any edit, or a different query, forgets them: an
+ * offset from before an edit points at the wrong text after it.
+ */
+let skipped: { state: EditorState; key: string; from: Set<number> } | null = null;
+
+function skipKey(): string {
+  return JSON.stringify([current.query, current.regex, current.caseSensitive, current.wholeWord]);
+}
+
+function skippedIn(state: EditorState): Set<number> | null {
+  if (!skipped || skipped.state !== state || skipped.key !== skipKey()) return null;
+  return skipped.from;
+}
+
+/** Ticks or unticks one match in the preview. */
+export function toggleSkipped(from: number): void {
+  const spot = target();
+  if (!spot) return;
+  const set = skippedIn(spot.state) ?? new Set<number>();
+  if (set.has(from)) set.delete(from);
+  else set.add(from);
+  skipped = { state: spot.state, key: skipKey(), from: set };
+  recount(current.wrapped);
+}
+
+/** Selects one match of the preview in the editor, without leaving the bar. */
+export function revealMatch(from: number, to: number): void {
+  const spot = target();
+  if (!spot) return;
+  select(spot, from, to);
+  recount(false);
+}
+
+/** Documents above this size get no near-miss hints; looking would cost more than it helps. */
+const NEAR_MISS_CHARS = 2_000_000;
+
 function recount(wrapped = current.wrapped): void {
   const spot = target();
   counted = spot?.state ?? null;
   const { query, error } = compileCurrent();
   if (!spot || !query) {
-    applyTally({ matches: 0, current: 0, capped: false, error, wrapped });
+    applyTally({
+      matches: 0,
+      current: 0,
+      capped: false,
+      error,
+      wrapped,
+      preview: NO_ROWS,
+      nearMisses: NO_MISSES,
+    });
     return;
   }
 
@@ -425,7 +552,47 @@ function recount(wrapped = current.wrapped): void {
       break;
     }
   }
-  applyTally({ matches, current: at, capped, error, wrapped });
+  const preview = current.replace ? previewRows(spot, query, range) : NO_ROWS;
+  const misses =
+    matches === 0 && !current.regex && spot.state.doc.length <= NEAR_MISS_CHARS
+      ? nearMisses(current.query, spot.state.doc.toString().split('\n'), current.caseSensitive)
+      : NO_MISSES;
+  applyTally({
+    matches,
+    current: at,
+    capped,
+    error,
+    wrapped,
+    preview: preview.length === 0 ? NO_ROWS : preview,
+    nearMisses: misses.length === 0 ? NO_MISSES : misses,
+  });
+}
+
+function previewRows(spot: Target, query: SearchQuery, range: { from: number; to: number }) {
+  const rows: PreviewRow[] = [];
+  const skip = skippedIn(spot.state);
+  const cursor = cursorIn(spot.state, query, range.from, range.to);
+  let index = 0;
+  for (;;) {
+    const step = cursor.next();
+    if (step.done || rows.length >= PREVIEW_CAP) break;
+    const hit = step.value;
+    const line = spot.state.doc.lineAt(hit.from);
+    const text = line.text.slice(0, PREVIEW_LINE);
+    const off = skip?.has(hit.from) ?? false;
+    rows.push({
+      from: hit.from,
+      to: hit.to,
+      line: line.number,
+      text,
+      start: Math.min(hit.from - line.from, text.length),
+      end: Math.min(hit.to - line.from, text.length),
+      insert: replacementFor(spot.state, hit, index),
+      skipped: off,
+    });
+    if (!off) index += 1;
+  }
+  return rows;
 }
 
 /* ── Opening and closing ───────────────────────────────── */
@@ -478,6 +645,13 @@ export function closeFind(): void {
 
 export function updateFind(patch: FindPatch): void {
   let next: FindState = { ...current, ...patch, wrapped: false };
+  if (patch.regex !== undefined && patch.regex !== current.regex) {
+    try {
+      window.localStorage.setItem(MODE_KEY, String(patch.regex));
+    } catch {
+      // Not remembered, then. The bar works the same.
+    }
+  }
 
   if (patch.inSelection === true && !current.inSelection) {
     const spot = target();
@@ -554,22 +728,33 @@ function select(spot: Target, from: number, to: number): void {
  * seventh group stays as it was typed rather than vanishing — a replacement
  * that silently eats characters is worse than one that looks odd.
  */
-function replacementFor(hit: Hit): string {
-  return expandReplacement(current.replacement, hit.match);
+function replacementFor(state: EditorState, hit: Hit, index: number): string {
+  const whole = hit.match?.[0] ?? state.sliceDoc(hit.from, hit.to);
+  if (!current.regex) {
+    // Einfach: `{1}`, `{1+10}`, `{Nr}`. `index` counts the replacements made,
+    // which is what `{Nr}` numbers.
+    const match = hit.match ?? [whole];
+    const pieces = parseReplacement(current.replacement, match.length - 1);
+    return expandReplacement(pieces, match, index, current.preserveCase);
+  }
+  if (!hit.match) {
+    return current.preserveCase ? matchCase(whole, current.replacement) : current.replacement;
+  }
+  const out = expandDollars(current.replacement, hit.match);
+  return current.preserveCase ? matchCase(whole, out) : out;
 }
 
 /**
- * The template behind {@link replacementFor}, without the bar's state.
+ * The `$` template of a regex replacement, without the bar's state.
  * Exported for `lib/multi-replace.ts`, which must mean the same by `$1`.
  */
-export function expandReplacement(template: string, match?: RegExpExecArray): string {
-  if (!match) return template;
-  return template.replace(/\$([$&\d])/g, (whole: string, token: string) => {
+export function expandDollars(template: string, match: readonly string[]): string {
+  return template.replace(/\$([$&\d])/g, (token0: string, token: string) => {
     if (token === '$') return '$';
-    if (token === '&') return match[0];
-    const index = Number(token);
-    if (index < 1 || index >= match.length) return whole;
-    return match[index] ?? '';
+    if (token === '&') return match[0] ?? '';
+    const group = Number(token);
+    if (group < 1 || group >= match.length) return token0;
+    return match[group] ?? '';
   });
 }
 
@@ -594,7 +779,8 @@ export function replaceCurrent(): void {
     return;
   }
 
-  const insert = replacementFor(hit);
+  // `{Nr}` counts from the first match in range to this one.
+  const insert = replacementFor(spot.state, hit, Math.max(0, current.current - 1));
   dispatch(spot, {
     changes: { from: hit.from, to: hit.to, insert },
     selection: { anchor: hit.from + insert.length },
@@ -623,10 +809,12 @@ export function replaceAll(): void {
   const range = searchRange(spot);
   const cursor = cursorIn(spot.state, query, range.from, range.to);
   const changes: ChangeSpec[] = [];
+  const skip = skippedIn(spot.state);
   let delta = 0;
   for (;;) {
     const step = cursor.next();
     if (step.done) break;
+    if (skip?.has(step.value.from)) continue;
     if (changes.length >= REPLACE_CAP) {
       // Before the dispatch, so nothing has happened yet and there is nothing
       // to undo. A pattern that can match the empty string gets here; a real
@@ -637,7 +825,7 @@ export function replaceAll(): void {
       );
       return;
     }
-    const insert = replacementFor(step.value);
+    const insert = replacementFor(spot.state, step.value, changes.length);
     changes.push({ from: step.value.from, to: step.value.to, insert });
     delta += insert.length - (step.value.to - step.value.from);
   }
@@ -652,4 +840,20 @@ export function replaceAll(): void {
   toast('success', t('{count} Ersetzungen.', { count: changes.length }));
   emitNyu('replace-done', { count: changes.length });
   recount(false);
+}
+
+/** Puts the caret at the start of a line, for the near-miss hints. */
+export function revealLine(line: number): void {
+  const spot = target();
+  if (!spot || line < 1 || line > spot.state.doc.lines) return;
+  const at = spot.state.doc.line(line);
+  select(spot, at.from, at.to);
+}
+
+/** The text the user has marked in the active document, for „Aus Markierung“. */
+export function selectedText(): string {
+  const spot = target();
+  if (!spot) return '';
+  const selection = spot.state.selection.main;
+  return spot.state.sliceDoc(selection.from, Math.min(selection.to, selection.from + 2000));
 }

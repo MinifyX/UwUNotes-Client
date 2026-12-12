@@ -34,7 +34,7 @@ import {
   TextInput,
 } from '@uwusuite/design';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { closeDialog, openDialog, useUiState } from '../lib/commands';
+import { closeDialog, NYU_MODES, openDialog, useUiState } from '../lib/commands';
 import {
   ENCODINGS,
   encodingGroupName,
@@ -49,6 +49,7 @@ import { macroLabel, useMacros } from '../lib/macros';
 import { ask } from '../lib/prompt';
 import {
   AUTOSAVE_CHOICES,
+  LARGE_FILE_CHOICES,
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   HISTORY_RETENTION_CHOICES,
@@ -59,6 +60,7 @@ import {
   useSettings,
   ZEN_WIDTH_MAX,
   ZEN_WIDTH_MIN,
+  nyuLocked,
   type Settings,
 } from '../lib/settings';
 import { macroShortcutText, shortcutLabel } from '../lib/shortcuts';
@@ -412,6 +414,15 @@ function SettingsBody() {
                 }))}
                 onChange={(autosaveSeconds) => write({ autosaveSeconds })}
               />
+              <SelectField
+                label={t('Große Dateien ab')}
+                hint={t(
+                  'Größere Dateien öffnen sofort, aber nur zum Lesen und ohne Hervorhebung. Gut für Logs und Dumps.',
+                )}
+                value={settings.largeFileMb}
+                options={LARGE_FILE_CHOICES.map((mb) => ({ value: mb, label: `${mb} MB` }))}
+                onChange={(largeFileMb) => write({ largeFileMb })}
+              />
               <EncodingField
                 label={t('Kodierung für neue Dateien')}
                 value={settings.defaultEncoding}
@@ -534,18 +545,27 @@ function SettingsBody() {
             switchable on its own: someone who likes the Pomodoro may not want a
             cat peeking in from the window edge. */}
             <Section id="nyu" title={t('Nyu')}>
+              <ChoiceField
+                label={t('Wie viel Nyu')}
+                hint={t(NYU_MODES.find((m) => m.mode === settings.nyuMode)?.hint ?? '')}
+                value={settings.nyuMode}
+                options={NYU_MODES.map(({ mode, label }) => ({ value: mode, label: t(label) }))}
+                onChange={(nyuMode) => write({ nyuMode })}
+              />
               <SwitchField
                 label={t('Nyu in der Statusleiste')}
                 hint={t(
                   'Sie tippt mit, schläft ein, wenn du Pause machst, und freut sich übers Speichern.',
                 )}
                 checked={settings.nyuCompanion}
+                disabled={nyuLocked(settings, 'nyuCompanion')}
                 onChange={(nyuCompanion) => write({ nyuCompanion })}
               />
               <SwitchField
                 label={t('Spielereien')}
                 hint={t('Geheimwörter, Streicheln und ab und zu ein Gastauftritt am Fensterrand.')}
                 checked={settings.nyuGimmicks}
+                disabled={nyuLocked(settings, 'nyuGimmicks')}
                 onChange={(nyuGimmicks) => write({ nyuGimmicks })}
               />
               <SwitchField
@@ -554,12 +574,14 @@ function SettingsBody() {
                   'Hüte und kleine Szenen zu Halloween, Weihnachten, Ostern und anderen Tagen.',
                 )}
                 checked={settings.nyuOccasions}
+                disabled={nyuLocked(settings, 'nyuOccasions')}
                 onChange={(nyuOccasions) => write({ nyuOccasions })}
               />
               <SwitchField
                 label={t('Level und Erfolge')}
                 hint={t('Nyu sammelt beim Schreiben Erfahrung. Alles bleibt auf diesem Rechner.')}
                 checked={settings.nyuLevels}
+                disabled={nyuLocked(settings, 'nyuLevels')}
                 onChange={(nyuLevels) => write({ nyuLevels })}
               />
               <SwitchField
@@ -568,7 +590,7 @@ function SettingsBody() {
                   'Ab und zu ein Tastenkürzel in einer Sprechblase. Nur im verspielten Tonfall.',
                 )}
                 checked={settings.nyuTips}
-                disabled={!settings.nyuCompanion}
+                disabled={!settings.nyuCompanion || nyuLocked(settings, 'nyuTips')}
                 onChange={(nyuTips) => write({ nyuTips })}
               />
               <SwitchField
