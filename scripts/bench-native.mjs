@@ -31,17 +31,24 @@ function once() {
     const spawned = Date.now();
     const child = spawn(exe, [file], {
       env: { ...process.env, UWUNOTES_STARTUP_PROBE: probe },
-      stdio: 'ignore',
+      stdio: ['ignore', 'ignore', 'pipe'],
     });
+    let stderr = '';
+    child.stderr.on('data', (chunk) => (stderr += chunk));
     const timer = setTimeout(() => {
       child.kill();
       fail(new Error('no report within 30 s'));
     }, 30_000);
     child.on('error', fail);
-    child.on('exit', () => {
+    child.on('exit', (code, signal) => {
       clearTimeout(timer);
       const exited = Date.now();
-      const report = JSON.parse(readFileSync(probe, 'utf8').trim());
+      const raw = readFileSync(probe, 'utf8').trim();
+      if (!raw) {
+        fail(new Error(`no report (exit ${code ?? signal}):\n${stderr.slice(-4000)}`));
+        return;
+      }
+      const report = JSON.parse(raw);
       done({
         main: Math.round(report.main - spawned),
         painted: Math.round(report.painted - spawned),
