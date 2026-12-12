@@ -249,19 +249,22 @@ pub fn menu(settings: &PluginSettings) -> Menu {
         ])));
     }
     if on(COLUMNS) {
+        // Flat on purpose: the kit's menu bar draws no third menu level.
         let delimiters = |align: bool| {
-            let mut list = vec![MenuItem::action("Automatisch erkennen", AlignColumns { align, delimiter: None })];
+            let verb = if align { "Spalten ausrichten" } else { "Ausrichtung entfernen" };
+            let mut list = vec![MenuItem::action(format!("{verb} (Trenner erkennen)"), AlignColumns { align, delimiter: None })];
             list.extend(
                 Delimiter::ALL
                     .iter()
                     .enumerate()
-                    .map(|(ix, d)| MenuItem::action(d.label(), AlignColumns { align, delimiter: Some(ix) })),
+                    .map(|(ix, d)| MenuItem::action(format!("{verb}: {}", d.label()), AlignColumns { align, delimiter: Some(ix) })),
             );
             list
         };
-        items.push(MenuItem::submenu(Menu::new(uwunotes_text::columns::PLUGIN_NAME).items([
-            MenuItem::submenu(Menu::new("Spalten ausrichten").items(delimiters(true))),
-            MenuItem::submenu(Menu::new("Ausrichtung entfernen").items(delimiters(false))),
+        let mut column_items = delimiters(true);
+        column_items.push(MenuItem::separator());
+        column_items.extend(delimiters(false));
+        column_items.extend([
             MenuItem::separator(),
             MenuItem::action("Nach Blockauswahl sortieren (A–Z)", SortBlockAscending),
             MenuItem::action("Nach Blockauswahl sortieren (Z–A)", SortBlockDescending),
@@ -270,7 +273,8 @@ pub fn menu(settings: &PluginSettings) -> Menu {
             MenuItem::separator(),
             MenuItem::action("Zahlenreihe einfügen…", InsertSequence),
             MenuItem::action("Markierte Zahlen summieren", SumSelection),
-        ])));
+        ]);
+        items.push(MenuItem::submenu(Menu::new(uwunotes_text::columns::PLUGIN_NAME).items(column_items)));
     }
     if on(MULTI_REPLACE) {
         items.push(MenuItem::action("Mehrfach-Ersetzen…", OpenMultiReplace));
