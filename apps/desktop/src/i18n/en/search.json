@@ -163,5 +163,6 @@
   "Zeilenanfang": "Line start",
   "Zeilenende": "Line end",
   "Neue Zeile": "New line",
-  "Leere Zeile": "Empty line"
+  "Leere Zeile": "Empty line",
+  "Regulärer Ausdruck": "Regular expression"
 }

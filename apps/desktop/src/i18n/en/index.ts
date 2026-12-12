@@ -11,6 +11,7 @@ import focus from './focus.json';
 import history from './history.json';
 import macros from './macros.json';
 import markdown from './markdown.json';
+import multiReplace from './multi-replace.json';
 import npp from './npp.json';
 import nyu from './nyu.json';
 import plugins from './plugins.json';
@@ -32,6 +33,7 @@ export const EN: Readonly<Record<string, string>> = {
   ...focus,
   ...markdown,
   ...plugins,
+  ...multiReplace,
   ...history,
   ...nyu,
   ...notes,

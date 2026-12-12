@@ -79,6 +79,9 @@ const MacroDialog = lazy(() =>
 const SearchPanel = lazy(() =>
   import('./components/SearchPanel').then((m) => ({ default: m.SearchPanel })),
 );
+const MultiReplaceDialog = lazy(() =>
+  import('./components/MultiReplaceDialog').then((m) => ({ default: m.MultiReplaceDialog })),
+);
 const SettingsDialog = lazy(() =>
   import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })),
 );
@@ -250,6 +253,7 @@ export function App() {
           {dialog === 'settings' ? <SettingsDialog /> : null}
           {dialog === 'about' ? <AboutDialog /> : null}
           {dialog === 'hash' ? <HashDialog /> : null}
+          {dialog === 'multiReplace' ? <MultiReplaceDialog /> : null}
           {dialog === 'nyu' ? <NyuDialog /> : null}
         </Suspense>
       </div>
