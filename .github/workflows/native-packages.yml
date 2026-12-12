@@ -68,6 +68,27 @@ jobs:
             . -> target
           save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
 
+      # Nyu's poses are private (MinifyX/Nyu); build.rs embeds them from
+      # UWUNOTES_NYU_DIR. Without the read-only deploy key the packages build
+      # without Nyu, as on a fork.
+      - name: Fetch Nyu's poses
+        env:
+          NYU_DEPLOY_KEY: ${{ secrets.NYU_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$NYU_DEPLOY_KEY" ]; then
+            echo "::notice::No NYU_DEPLOY_KEY secret, so this build has no Nyu."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/nyu-key"
+          (umask 077 && printf '%s\n' "$NYU_DEPLOY_KEY" > "$key")
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+            git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
+          git -C "$RUNNER_TEMP/nyu" sparse-checkout set assets
+          rm -f "$key"
+          echo "UWUNOTES_NYU_DIR=$RUNNER_TEMP/nyu/assets" >> "$GITHUB_ENV"
+          ls "$RUNNER_TEMP/nyu/assets" | wc -l
+
       - name: Build the setup around the native editor
         run: node scripts/build-setup.mjs --native
 
@@ -118,6 +139,27 @@ jobs:
             apps/native -> target
             . -> target
           save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
+
+      # Nyu's poses are private (MinifyX/Nyu); build.rs embeds them from
+      # UWUNOTES_NYU_DIR. Without the read-only deploy key the packages build
+      # without Nyu, as on a fork.
+      - name: Fetch Nyu's poses
+        env:
+          NYU_DEPLOY_KEY: ${{ secrets.NYU_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$NYU_DEPLOY_KEY" ]; then
+            echo "::notice::No NYU_DEPLOY_KEY secret, so this build has no Nyu."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/nyu-key"
+          (umask 077 && printf '%s\n' "$NYU_DEPLOY_KEY" > "$key")
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+            git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
+          git -C "$RUNNER_TEMP/nyu" sparse-checkout set assets
+          rm -f "$key"
+          echo "UWUNOTES_NYU_DIR=$RUNNER_TEMP/nyu/assets" >> "$GITHUB_ENV"
+          ls "$RUNNER_TEMP/nyu/assets" | wc -l
 
       # The native editor as a universal UwUNotes.app (checked with lipo),
       # packed into the setup's own universal app, in a disk image.
@@ -171,6 +213,27 @@ jobs:
         with:
           workspaces: apps/native -> target
           save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
+
+      # Nyu's poses are private (MinifyX/Nyu); build.rs embeds them from
+      # UWUNOTES_NYU_DIR. Without the read-only deploy key the packages build
+      # without Nyu, as on a fork.
+      - name: Fetch Nyu's poses
+        env:
+          NYU_DEPLOY_KEY: ${{ secrets.NYU_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$NYU_DEPLOY_KEY" ]; then
+            echo "::notice::No NYU_DEPLOY_KEY secret, so this build has no Nyu."
+            exit 0
+          fi
+          key="$RUNNER_TEMP/nyu-key"
+          (umask 077 && printf '%s\n' "$NYU_DEPLOY_KEY" > "$key")
+          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
+            git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
+          git -C "$RUNNER_TEMP/nyu" sparse-checkout set assets
+          rm -f "$key"
+          echo "UWUNOTES_NYU_DIR=$RUNNER_TEMP/nyu/assets" >> "$GITHUB_ENV"
+          ls "$RUNNER_TEMP/nyu/assets" | wc -l
 
       - name: Build the .deb and the portable folder
         run: node scripts/build-native.mjs --linux
