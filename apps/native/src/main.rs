@@ -73,6 +73,7 @@ fn main() {
         uwu_gpui::init(cx);
         cx.set_global(settings);
         menus::bind_keys(cx);
+        uwunotes_editor::view::init(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.on_action(|_: &ToggleSoftWrap, cx| AppSettings::update(cx, |s| s.soft_wrap = !s.soft_wrap));
         cx.on_action(|_: &ToggleLineNumbers, cx| AppSettings::update(cx, |s| s.line_numbers = !s.line_numbers));
