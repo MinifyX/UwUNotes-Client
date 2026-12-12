@@ -1,0 +1,20 @@
+[package]
+name = "uwunotes-text"
+description = "Pure text logic of the editor (formatters, converters, search patterns, column tools, Notepad++ import), shared by the Tauri app and the native app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Already in the tree through grep-regex: the same engine find in files uses,
+# so a pattern behaves the same in an open tab and on disk.
+regex.workspace = true
+# Already in the tree: XML well-formedness and the Notepad++ config files.
+roxmltree.workspace = true
+percent-encoding.workspace = true
+html-escape.workspace = true
+# Mehrfach-Ersetzen lists are imported and exported as JSON.
+serde.workspace = true
+serde_json.workspace = true
