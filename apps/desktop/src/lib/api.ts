@@ -243,6 +243,9 @@ export const pickSavePath = (
 
 export const pickFolder = () => invoke<string | null>('pick_folder');
 
+/** `%APPDATA%\Notepad++` when it exists (Windows), otherwise `null`. */
+export const nppConfigDir = () => invoke<string | null>('npp_config_dir');
+
 /* ── Find in files ─────────────────────────────────────── */
 
 export type SearchOptions = {

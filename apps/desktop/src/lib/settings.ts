@@ -104,6 +104,12 @@ export type Settings = {
   sounds: boolean;
   soundVolume: number;
 
+  /**
+   * How much Nyu does at all. `quiet` keeps her to calm moments (an empty tab,
+   * a save, a long search) and silences tips, gimmicks and level toasts; `off`
+   * hides her everywhere. The switches below fine-tune `normal`. See {@link nyuOn}.
+   */
+  nyuMode: NyuMode;
   /** The little Nyu at the left end of the status bar. */
   nyuCompanion: boolean;
   /** Easter eggs, petting reactions and cameos: the parts of Nyu that are pure play. */
@@ -188,6 +194,25 @@ export function editorFontStack(family: string, fallback = 'var(--uwu-mono)'): s
   return `"${safe}", ${FONT_FALLBACKS[safe] ?? fallback}`;
 }
 
+export type NyuMode = 'normal' | 'quiet' | 'off';
+
+export type NyuPart = 'nyuCompanion' | 'nyuGimmicks' | 'nyuOccasions' | 'nyuLevels' | 'nyuTips';
+
+/**
+ * A Nyu switch as it acts under `nyuMode`: `off` turns every part off, `quiet`
+ * the parts that speak up on their own (tips, gimmicks, cameos). Read Nyu's
+ * switches through this, never `settings.nyuX` directly.
+ */
+export function nyuOn(settings: Settings, part: NyuPart): boolean {
+  return !nyuLocked(settings, part) && settings[part];
+}
+
+/** Whether `nyuMode` overrides this switch, so the settings grey it out. */
+export function nyuLocked(settings: Settings, part: NyuPart): boolean {
+  if (settings.nyuMode === 'off') return true;
+  return settings.nyuMode === 'quiet' && (part === 'nyuGimmicks' || part === 'nyuTips');
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   language: 'system',
   // Dark by default, unlike its siblings: an editor is stared at for hours.
@@ -241,6 +266,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sounds: false,
   soundVolume: 0.35,
 
+  nyuMode: 'quiet',
   nyuCompanion: true,
   nyuGimmicks: true,
   nyuOccasions: true,
@@ -349,6 +375,7 @@ export function sanitize(raw: unknown): Settings {
     sounds: bool(input.sounds, d.sounds),
     soundVolume: num(input.soundVolume, 0, 1, d.soundVolume),
 
+    nyuMode: oneOf(input.nyuMode, ['normal', 'quiet', 'off'] as const, d.nyuMode),
     nyuCompanion: bool(input.nyuCompanion, d.nyuCompanion),
     nyuGimmicks: bool(input.nyuGimmicks, d.nyuGimmicks),
     nyuOccasions: bool(input.nyuOccasions, d.nyuOccasions),
@@ -437,7 +464,7 @@ export function subscribeSettings(listener: () => void): () => void {
 }
 
 export function useSettings(): Settings {
-  return useSyncExternalStore(subscribeSettings, getSettings);
+  return useSyncExternalStore(subscribeSettings, getSettings, getSettings);
 }
 
 /** The app's own version, for the About box and the session file. */
