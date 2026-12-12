@@ -81,6 +81,8 @@ export type Settings = {
   ensureFinalNewlineOnSave: boolean;
   /** Seconds between automatic saves of a file that has a path; 0 is off. */
   autosaveSeconds: number;
+  /** From this many megabytes on a file opens read-only in the large-file view. */
+  largeFileMb: number;
 
   /** Zeitreise: automatic versions of every file and note. See `lib/history.ts`. */
   history: boolean;
@@ -145,6 +147,8 @@ export const FONT_SIZE_MIN = 8;
 export const FONT_SIZE_MAX = 36;
 export const TAB_SIZES = [2, 4, 8] as const;
 export const AUTOSAVE_CHOICES = [0, 30, 60, 300] as const;
+/** Megabytes. 64 is the most the editor itself will load (`MAX_FILE_BYTES`). */
+export const LARGE_FILE_CHOICES = [5, 10, 20, 50, 64] as const;
 export const ZEN_WIDTH_MIN = 40;
 export const ZEN_WIDTH_MAX = 160;
 export const HISTORY_RETENTION_CHOICES = [7, 30, 90, 365] as const;
@@ -245,6 +249,7 @@ export const DEFAULT_SETTINGS: Settings = {
   trimTrailingWhitespaceOnSave: false,
   ensureFinalNewlineOnSave: false,
   autosaveSeconds: 0,
+  largeFileMb: 20,
 
   history: true,
   historyRetentionDays: 30,
@@ -351,6 +356,7 @@ export function sanitize(raw: unknown): Settings {
     ),
     ensureFinalNewlineOnSave: bool(input.ensureFinalNewlineOnSave, d.ensureFinalNewlineOnSave),
     autosaveSeconds: oneOf(input.autosaveSeconds, AUTOSAVE_CHOICES, d.autosaveSeconds),
+    largeFileMb: oneOf(input.largeFileMb, LARGE_FILE_CHOICES, d.largeFileMb),
 
     history: bool(input.history, d.history),
     historyRetentionDays: oneOf(
