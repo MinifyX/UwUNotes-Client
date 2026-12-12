@@ -114,6 +114,7 @@ export type DialogName =
   | 'settings'
   | 'about'
   | 'hash'
+  | 'multiReplace'
   | 'nyu';
 
 export type UiState = { readonly dialog: DialogName | null };

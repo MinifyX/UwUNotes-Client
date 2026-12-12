@@ -51,6 +51,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { FindBar } from './components/FindBar';
 import { GoToLine } from './components/GoToLine';
 import { MacroDialog } from './components/MacroDialog';
+import { MultiReplaceDialog } from './components/MultiReplaceDialog';
 import { SearchPanel } from './components/SearchPanel';
 import { SettingsDialog } from './components/SettingsDialog';
 import { Sidebar, SidebarRail } from './components/sidebar/Sidebar';
@@ -220,6 +221,7 @@ export function App() {
         {dialog === 'settings' ? <SettingsDialog /> : null}
         {dialog === 'about' ? <AboutDialog /> : null}
         {dialog === 'hash' ? <HashDialog /> : null}
+        {dialog === 'multiReplace' ? <MultiReplaceDialog /> : null}
         {dialog === 'nyu' ? <NyuDialog /> : null}
       </div>
     </UwuLabels>

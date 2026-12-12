@@ -555,9 +555,16 @@ function select(spot: Target, from: number, to: number): void {
  * that silently eats characters is worse than one that looks odd.
  */
 function replacementFor(hit: Hit): string {
-  if (!hit.match) return current.replacement;
-  const match = hit.match;
-  return current.replacement.replace(/\$([$&\d])/g, (whole: string, token: string) => {
+  return expandReplacement(current.replacement, hit.match);
+}
+
+/**
+ * The template behind {@link replacementFor}, without the bar's state.
+ * Exported for `lib/multi-replace.ts`, which must mean the same by `$1`.
+ */
+export function expandReplacement(template: string, match?: RegExpExecArray): string {
+  if (!match) return template;
+  return template.replace(/\$([$&\d])/g, (whole: string, token: string) => {
     if (token === '$') return '$';
     if (token === '&') return match[0];
     const index = Number(token);

@@ -3973,6 +3973,136 @@ and it exists for bug reports: quiet {
   font-family: var(--uwu-mono);
 }
 
+/* ── Mehrfach-Ersetzen ─────────────────────────────────── */
+
+.multireplace {
+  display: grid;
+  gap: 12px;
+}
+
+.multireplace-scope,
+.multireplace-row,
+.multireplace-lists {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.multireplace-lists {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.multireplace-label {
+  margin-right: 6px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--uwu-muted);
+}
+
+.multireplace-table-wrap {
+  max-height: min(340px, 45vh);
+  overflow: auto;
+  border: 1px solid var(--uwu-border);
+  border-radius: var(--uwu-radius-control);
+}
+
+.multireplace-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.multireplace-caption,
+.multireplace-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.multireplace-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 6px 8px;
+  background: var(--uwu-elevated);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--uwu-muted);
+  text-align: left;
+}
+
+.multireplace-table td {
+  padding: 4px 8px;
+  border-top: 1px solid var(--uwu-border);
+  vertical-align: middle;
+}
+
+.multireplace-table tr[data-off] .multireplace-input {
+  opacity: 0.55;
+}
+
+.multireplace-input {
+  width: 100%;
+  min-width: 10ch;
+  font-family: var(--uwu-mono);
+}
+
+.multireplace-input[aria-invalid='true'] {
+  border-color: var(--uwu-code-deleted);
+}
+
+.multireplace-toggles {
+  display: flex;
+  gap: 2px;
+}
+
+.multireplace-count {
+  min-width: 6ch;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--uwu-muted);
+}
+
+.multireplace-remove {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+
+.multireplace-summary {
+  margin: 0 0 0 auto;
+  font-size: 12px;
+  color: var(--uwu-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.multireplace-error {
+  font-size: 12px;
+  color: var(--uwu-warning-ink);
+}
+
+.multireplace-select {
+  width: auto;
+  min-width: 16ch;
+  height: auto;
+  padding-block: 4px;
+}
+
+.multireplace-empty {
+  font-size: 12px;
+  color: var(--uwu-muted);
+}
+
 .prompt-input {
   width: 100%;
   margin-top: 10px;

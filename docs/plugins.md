@@ -35,6 +35,15 @@ behaviour has one list, one switch, and one place where a mistake is caught.
   each switched-on plugin gets a submenu with its commands, like in Notepad++.
   A user who has never read this file still knows where to look.
 
+  The one exception is a command that cannot work without a form — a list of
+  rows to fill in, say. Such a command opens a dialog the **app** owns: a
+  component in `components/` built on `Modal.tsx`, a name in the
+  `DialogName` slot of `lib/commands.ts` and one line in `App.tsx`, with the
+  logic in `lib/`. Mehrfach-Ersetzen
+  ([`multi-replace.ts`](../apps/desktop/src/editor/extensions/multi-replace.ts))
+  does this. The plugin still only contributes the command; switching it off
+  removes the way in.
+
 ## The shape
 
 ```ts
