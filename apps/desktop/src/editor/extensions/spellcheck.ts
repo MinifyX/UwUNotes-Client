@@ -337,8 +337,9 @@ function suggestAtCaret(): void {
   const view = spellView();
   if (!view) return;
   const pos = view.state.selection.main.head;
-  const coords = view.coordsAtPos(pos);
-  if (!coords || !openMenuAt(view, pos, coords.left, coords.bottom)) {
+  // No coordinates while the caret is scrolled away; the menu then opens at the editor.
+  const coords = view.coordsAtPos(pos) ?? view.contentDOM.getBoundingClientRect();
+  if (!openMenuAt(view, pos, coords.left, coords.bottom)) {
     toast('info', t('Am Cursor steht kein falsch geschriebenes Wort.'));
     view.focus();
   }
