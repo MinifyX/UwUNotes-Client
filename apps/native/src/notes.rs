@@ -704,8 +704,18 @@ impl Notes {
                         .children_tabs(tabs)
                         .selected(self.active)
                         .track_scroll(&self.tab_scroll)
-                        .on_select(cx.listener(|this, ix: &usize, window, cx| this.activate(*ix, window, cx)))
-                        .on_close(cx.listener(|this, ix: &usize, window, cx| this.close(*ix, window, cx))),
+                        .on_select({
+                            let this = cx.entity().downgrade();
+                            move |ix, window, cx| {
+                                this.update(cx, |this, cx| this.activate(ix, window, cx)).ok();
+                            }
+                        })
+                        .on_close({
+                            let this = cx.entity().downgrade();
+                            move |ix, window, cx| {
+                                this.update(cx, |this, cx| this.close(ix, window, cx)).ok();
+                            }
+                        }),
                 ),
             )
             .child(
