@@ -12,7 +12,7 @@
  * is greyed and which files are recent is always read at that moment.
  */
 
-import { allCommands, NYU_SWITCHES, runCommand, type Command } from './commands';
+import { allCommands, NYU_MODES, NYU_SWITCHES, runCommand, type Command } from './commands';
 import { getCompare } from './compare';
 import { getMeta, patchMeta } from './documents';
 import { ENCODINGS, EOLS, eolName, encodingGroupName, type EncodingGroup } from './encodings';
@@ -561,6 +561,8 @@ function nyuMenu(): MenuEntry[] {
     separator(),
     c('nyu.pet'),
     c('nyu.dance'),
+    separator(),
+    ...NYU_MODES.map(({ id, mode }) => c(id, { checked: settings.nyuMode === mode })),
     separator(),
     ...NYU_SWITCHES.map(({ id, key }) => c(id, { checked: settings[key] })),
   ];
