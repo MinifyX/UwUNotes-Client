@@ -49,6 +49,12 @@ fn line_starts(text: &str) -> Vec<usize> {
     std::iter::once(0).chain(text.match_indices('\n').map(|(at, _)| at + 1)).collect()
 }
 
+/// From the start of line irst to the end of line last (without its line break).
+fn lines_between(text: &str, starts: &[usize], first: usize, last: usize) -> Range<usize> {
+    let end = starts.get(last + 1).map_or(text.len(), |next| next - 1);
+    starts[first]..end
+}
+
 fn line_of(starts: &[usize], offset: usize) -> usize {
     starts.partition_point(|&start| start <= offset) - 1
 }
@@ -80,8 +86,7 @@ pub fn block_rows(text: &str, selections: &[Range<usize>]) -> Option<(Range<usiz
         for selection in selections {
             keys[line_of(&starts, selection.start) - first] = text[selection.clone()].to_owned();
         }
-        let span = line_span(text, starts[first]..starts[last]);
-        return Some((span, keys));
+        return Some((lines_between(text, &starts, first, last), keys));
     }
     let selection = selections.first()?;
     let (first, last) = (line_of(&starts, selection.start), line_of(&starts, selection.end));
@@ -97,7 +102,7 @@ pub fn block_rows(text: &str, selections: &[Range<usize>]) -> Option<(Range<usiz
             text[from..to].to_owned()
         })
         .collect();
-    Some((line_span(text, starts[first]..starts[last]), keys))
+    Some((lines_between(text, &starts, first, last), keys))
 }
 
 /// Where a number goes for each row of a block selection: one place per
@@ -308,7 +313,7 @@ mod tests {
         let text = "b 2 x\na 10 y\nc 1 z";
         // From column 2 on line 1 to column 4 on line 3.
         let start = 2;
-        let end = text.rfind('z').unwrap() - 1;
+        let end = text.rfind('z').unwrap();
         let (span, keys) = block_rows(text, &[start..end]).unwrap();
         assert_eq!(&text[span], text);
         assert_eq!(keys, ["2 ", "10", "1 "]);

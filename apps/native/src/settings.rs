@@ -65,6 +65,8 @@ pub struct Settings {
     /// Ask before closing a tab whose changes were never saved. Off, the text
     /// goes to the trash like everything else that is closed.
     pub confirm_close: bool,
+    /// Which plugins are on, and what they remember.
+    pub plugins: crate::plugins::PluginSettings,
 }
 
 impl Default for Settings {
@@ -75,6 +77,7 @@ impl Default for Settings {
             soft_wrap: false,
             line_numbers: true,
             confirm_close: true,
+            plugins: Default::default(),
         }
     }
 }

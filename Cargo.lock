@@ -4877,6 +4877,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "uwunotes-run"
+version = "0.9.0"
+dependencies = [
+ "libc",
+ "serde",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
 name = "uwunotes-search"
 version = "0.9.0"
 dependencies = [

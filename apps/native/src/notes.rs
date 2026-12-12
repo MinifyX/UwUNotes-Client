@@ -75,6 +75,9 @@ pub struct Notes {
     persist_task: Option<Task<()>>,
     settings_window: Option<AnyWindowHandle>,
     probe: Option<(PathBuf, f64)>,
+    /// The Plugins menu's panels, windows and dictionaries; empty until used.
+    pub(crate) plugins: crate::plugins::PluginState,
+    window_handle: AnyWindowHandle,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -111,6 +114,8 @@ impl Notes {
             persist_task: None,
             settings_window: None,
             probe,
+            plugins: Default::default(),
+            window_handle: window.window_handle(),
             _subscriptions: subscriptions,
         };
 
@@ -190,6 +195,7 @@ impl Notes {
             }
         });
         doc.body = Body::Live(editor, subscription);
+        crate::plugins::spell::apply(self, cx);
     }
 
     fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -585,6 +591,7 @@ impl Notes {
             }
         }
         apply_appearance(window, cx);
+        crate::plugins::spell::apply(self, cx);
         self.rebuild_menus(cx);
         cx.notify();
     }
@@ -689,6 +696,55 @@ pub fn apply_appearance(window: &mut Window, cx: &mut App) {
     }
 }
 
+/// What the plugins may see of the window (`plugins/`).
+impl Notes {
+    pub(crate) fn active_editor(&self) -> Option<Entity<EditorState>> {
+        match &self.docs.get(self.active)?.body {
+            Body::Live(editor, _) => Some(editor.clone()),
+            Body::Parked(_) => None,
+        }
+    }
+
+    pub(crate) fn active_doc_id(&self) -> Option<String> {
+        self.docs.get(self.active).map(|d| d.id.clone())
+    }
+
+    pub(crate) fn active_file(&self) -> Option<&OnDisk> {
+        self.docs.get(self.active)?.file.as_ref()
+    }
+
+    pub(crate) fn doc_name(&self, id: &str) -> Option<String> {
+        self.docs.iter().find(|d| d.id == id).map(|d| d.name.clone())
+    }
+
+    pub(crate) fn editor_of(&self, id: &str) -> Option<Entity<EditorState>> {
+        match &self.docs.iter().find(|d| d.id == id)?.body {
+            Body::Live(editor, _) => Some(editor.clone()),
+            Body::Parked(_) => None,
+        }
+    }
+
+    /// Every tab that has an editor: id, editor, file.
+    pub(crate) fn live_editors(&self) -> Vec<(String, Entity<EditorState>, Option<PathBuf>)> {
+        self.docs
+            .iter()
+            .filter_map(|d| match &d.body {
+                Body::Live(editor, _) => Some((d.id.clone(), editor.clone(), d.file.as_ref().map(|f| f.path.clone()))),
+                Body::Parked(_) => None,
+            })
+            .collect()
+    }
+
+    pub(crate) fn window_handle(&self) -> Option<AnyWindowHandle> {
+        Some(self.window_handle)
+    }
+
+    pub(crate) fn set_status(&mut self, status: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.status = status.into();
+        cx.notify();
+    }
+}
+
 impl Render for Notes {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.report_once(window);
@@ -705,7 +761,8 @@ impl Render for Notes {
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
         let status = self.status_line();
-        v_flex()
+        let panels = crate::plugins::panels(&self.plugins, cx);
+        let root = v_flex()
             .size_full()
             .bg(background)
             .text_color(foreground)
@@ -724,10 +781,12 @@ impl Render for Notes {
             .on_action(cx.listener(Self::next_tab))
             .on_action(cx.listener(Self::previous_tab))
             .on_action(cx.listener(Self::open_settings))
-            .on_action(cx.listener(Self::about))
+            .on_action(cx.listener(Self::about));
+        crate::plugins::register(root, cx)
             .child(self.menu_bar.clone())
             .child(self.render_tabs(cx))
             .child(div().flex_1().min_h_0().children(editor.map(|editor| Editor::new(&editor).h_full().bordered(false))))
+            .children(panels)
             .child(StatusBar::new().start(status))
     }
 }

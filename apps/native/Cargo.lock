@@ -1716,7 +1716,7 @@ version = "0.5.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "371ed091fc542446597d799cc6fe2839f763edd49b89208b4cad2973674452dd"
 dependencies = [
- "roxmltree",
+ "roxmltree 0.21.3",
 ]
 
 [[package]]
@@ -3207,6 +3207,12 @@ checksum = "6c49c37c09c17a53d937dfbb742eb3a961d65a994e6bcdcf37e7399d0cc8ab5e"
 dependencies = [
  "digest 0.10.7",
 ]
+
+[[package]]
+name = "html-escape"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d45ed4d99334da2a2f221504e8ffc8ad09baf2a452b154465a976bfde697b004"
 
 [[package]]
 name = "html5ever"
@@ -5778,6 +5784,12 @@ dependencies = [
 
 [[package]]
 name = "roxmltree"
+version = "0.20.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6c20b6793b5c2fa6553b250154b78d6d0db37e72700ae35fad9387a46f487c97"
+
+[[package]]
+name = "roxmltree"
 version = "0.21.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4a9cd7b33b8883867a277a43930e18c9ba8a6e0c4950fddc95e4bab50609787a"
@@ -6405,6 +6417,16 @@ checksum = "6c82ecb6d3ec0fdcb95f7888314ae961077031c05fb6977ed0f27dab5433f17b"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "spellbook"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0d204abcbdf8e88729306a8d0ca01a79d8a49969fe1f84696909d6dbc4321c1a"
+dependencies = [
+ "foldhash",
+ "hashbrown 0.17.2",
 ]
 
 [[package]]
@@ -7224,7 +7246,7 @@ dependencies = [
  "kurbo",
  "log",
  "pico-args",
- "roxmltree",
+ "roxmltree 0.21.3",
  "simplecss",
  "siphasher",
  "skrifa 0.44.0",
@@ -7304,6 +7326,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "uwunotes-git"
+version = "0.9.0"
+dependencies = [
+ "serde",
+ "tracing",
+]
+
+[[package]]
 name = "uwunotes-native"
 version = "0.0.0"
 dependencies = [
@@ -7313,11 +7343,16 @@ dependencies = [
  "memory-stats",
  "serde",
  "serde_json",
+ "similar",
+ "spellbook",
  "tempfile",
  "uwu-gpui",
  "uwunotes-fs",
+ "uwunotes-git",
  "uwunotes-opened",
+ "uwunotes-run",
  "uwunotes-session",
+ "uwunotes-text",
 ]
 
 [[package]]
@@ -7328,6 +7363,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "uwunotes-run"
+version = "0.9.0"
+dependencies = [
+ "libc",
+ "serde",
+ "windows-sys 0.59.0",
+]
+
+[[package]]
 name = "uwunotes-session"
 version = "0.9.0"
 dependencies = [
@@ -7335,6 +7379,18 @@ dependencies = [
  "serde_json",
  "tracing",
  "uwunotes-fs",
+]
+
+[[package]]
+name = "uwunotes-text"
+version = "0.9.0"
+dependencies = [
+ "html-escape",
+ "percent-encoding",
+ "regex",
+ "roxmltree 0.20.0",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

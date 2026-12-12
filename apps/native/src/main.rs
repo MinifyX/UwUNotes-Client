@@ -12,6 +12,7 @@
 mod instance;
 mod menus;
 mod notes;
+mod plugins;
 mod session;
 mod settings;
 mod settings_window;
@@ -73,6 +74,7 @@ fn main() {
         uwu_gpui::init(cx);
         cx.set_global(settings);
         menus::bind_keys(cx);
+        plugins::bind_keys(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.on_action(|_: &ToggleSoftWrap, cx| AppSettings::update(cx, |s| s.soft_wrap = !s.soft_wrap));
         cx.on_action(|_: &ToggleLineNumbers, cx| AppSettings::update(cx, |s| s.line_numbers = !s.line_numbers));
