@@ -30,3 +30,4 @@ backups/
 
 # Agent worktrees
 .claude/worktrees/
+apps/native/target/

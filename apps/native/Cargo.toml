@@ -1,0 +1,31 @@
+[package]
+name = "uwunotes-native"
+description = "UwUNotes as a native app (GPUI): first cut"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "uwunotes"
+path = "src/main.rs"
+
+[workspace]
+
+[dependencies]
+# Pinned exactly: GPUI is pre-1.0 and changes with Zed. Updates are deliberate.
+gpui-kit = { version = "=0.13.0", features = ["tree-sitter-html", "tree-sitter-css", "tree-sitter-javascript"] }
+uwunotes-fs = { path = "../../crates/uwunotes-fs" }
+memory-stats = "1"
+serde_json = "1"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
