@@ -31,6 +31,7 @@ import {
   type DecorationSet,
   type ViewUpdate,
 } from '@codemirror/view';
+import { uwuChrome } from '../editor/theme';
 import { t } from '../lib/i18n';
 import {
   BLOCKS,
@@ -223,6 +224,8 @@ export const PatternField = forwardRef<PatternFieldHandle, Props>(
         state: EditorState.create({
           doc: latest.current.value,
           extensions: [
+            // The editor's colours, for the suggestion list above all.
+            uwuChrome,
             history(),
             // One line: a pasted line break becomes the block for it.
             EditorState.transactionFilter.of((tr) => {

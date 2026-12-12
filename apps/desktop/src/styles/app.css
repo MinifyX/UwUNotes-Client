@@ -3738,8 +3738,6 @@ and it exists for bug reports: quiet {
   top: 44px;
   right: 22px;
   width: min(440px, calc(100% - 44px));
-  max-height: calc(100% - 66px);
-  overflow-y: auto;
   gap: 8px;
   padding: 10px 12px 12px;
   border: 1px solid var(--uwu-border);
