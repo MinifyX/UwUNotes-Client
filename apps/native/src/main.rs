@@ -217,11 +217,14 @@ fn main() {
         gpui_kit::init(cx);
         apply_uwusuite_theme(cx);
         // `secondary-` needs the OS passed in, which `KeyBinding::new` does not do.
-        let primary = if cfg!(target_os = "macos") { "cmd" } else { "ctrl" };
+        #[cfg(target_os = "macos")]
+        let keys = ["cmd-o", "cmd-s", "cmd-q"];
+        #[cfg(not(target_os = "macos"))]
+        let keys = ["ctrl-o", "ctrl-s", "ctrl-q"];
         cx.bind_keys([
-            KeyBinding::new(&format!("{primary}-o"), Open, None),
-            KeyBinding::new(&format!("{primary}-s"), Save, None),
-            KeyBinding::new(&format!("{primary}-q"), Quit, None),
+            KeyBinding::new(keys[0], Open, None),
+            KeyBinding::new(keys[1], Save, None),
+            KeyBinding::new(keys[2], Quit, None),
         ]);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.set_menus(menus());
