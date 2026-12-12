@@ -10,11 +10,11 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Editor, EditorState, InputEvent};
 use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _, IconName, Sizable as _, Theme, ThemeMode};
+use gpui_kit::component::{v_flex, ActiveTheme as _};
+use uwu_gpui::{Button, ButtonSize, Icon, StatusBar, UwuTheme, UwuThemeExt as _};
 use gpui_kit::*;
 use uwunotes_fs::{read_file, write_file};
 use uwunotes_session::{SessionStore, TrashNote};
@@ -633,8 +633,8 @@ impl Notes {
             Tab::new().label(label).suffix(
                 Button::new(("close", ix))
                     .ghost()
-                    .xsmall()
-                    .icon(IconName::Close)
+                    .size(ButtonSize::Small)
+                    .icon(Icon::Close)
                     .tooltip("Schließen")
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
@@ -649,8 +649,8 @@ impl Notes {
             .suffix(
                 Button::new("new-note")
                     .ghost()
-                    .xsmall()
-                    .icon(IconName::Plus)
+                    .size(ButtonSize::Small)
+                    .icon(Icon::Add)
                     .tooltip("Neu")
                     .on_click(cx.listener(|this, _, window, cx| this.new_note(&NewNote, window, cx))),
             )
@@ -676,16 +676,16 @@ impl Notes {
 
 /// Light, dark or whatever the system is in, as the settings say.
 pub fn apply_appearance(window: &mut Window, cx: &mut App) {
-    let mode = match AppSettings::get(cx).appearance {
-        Appearance::Light => ThemeMode::Light,
-        Appearance::Dark => ThemeMode::Dark,
-        Appearance::System => match window.appearance() {
-            WindowAppearance::Dark | WindowAppearance::VibrantDark => ThemeMode::Dark,
-            _ => ThemeMode::Light,
-        },
+    // Not `uwu_gpui::follow_system_appearance`: that one always follows the
+    // system, and the settings may say otherwise.
+    let dark = match AppSettings::get(cx).appearance {
+        Appearance::Light => false,
+        Appearance::Dark => true,
+        Appearance::System => matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark),
     };
-    if Theme::global(cx).mode != mode {
-        Theme::change(mode, None, cx);
+    let current = *cx.uwu();
+    if current.dark != dark {
+        UwuTheme::new(dark, current.high_contrast).apply(cx);
     }
 }
 
@@ -703,7 +703,7 @@ impl Render for Notes {
             Body::Parked(_) => None,
         };
         let theme = cx.theme();
-        let (background, foreground, muted, border) = (theme.background, theme.foreground, theme.muted_foreground, theme.border);
+        let (background, foreground) = (theme.background, theme.foreground);
         let status = self.status_line();
         v_flex()
             .size_full()
@@ -728,15 +728,6 @@ impl Render for Notes {
             .child(self.menu_bar.clone())
             .child(self.render_tabs(cx))
             .child(div().flex_1().min_h_0().children(editor.map(|editor| Editor::new(&editor).h_full().bordered(false))))
-            .child(
-                h_flex()
-                    .px_2()
-                    .py_1()
-                    .text_xs()
-                    .text_color(muted)
-                    .border_t_1()
-                    .border_color(border)
-                    .child(status),
-            )
+            .child(StatusBar::new().start(status))
     }
 }
