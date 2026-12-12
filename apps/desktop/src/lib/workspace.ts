@@ -17,6 +17,7 @@
 import { useSyncExternalStore } from 'react';
 import type { DocId } from './documents';
 import { closeDoc, displayName, getMeta, patchMeta, samePath } from './documents';
+import { closeLargeFile } from './large-files';
 import { clampDropIndex, pinnedFirst } from './tabs';
 import {
   columnsLayout,
@@ -193,6 +194,8 @@ export function closeTab(doc: DocId) {
   const next = { ...current, panes };
   // An empty pane that is not the last one goes away with its tab.
   commit(tabs.length === 0 && paneIds(current.layout).length > 1 ? dropPane(next, pane) : next);
+  const meta = getMeta(doc);
+  if (meta?.large && meta.path) closeLargeFile(meta.path);
   closeDoc(doc);
 }
 

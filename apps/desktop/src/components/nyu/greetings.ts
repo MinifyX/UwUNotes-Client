@@ -72,7 +72,8 @@ function indexFor(kind: GreetingKind, count: number): number {
  * changes the words and not the joke.
  */
 export function pickGreeting(kind: GreetingKind): string {
-  if (getSettings().tone === 'neutral') return '';
+  const settings = getSettings();
+  if (settings.tone === 'neutral' || settings.nyuMode === 'off') return '';
   const lines = GREETINGS[kind];
   const line = lines[indexFor(kind, lines.length)];
   return line === undefined ? '' : t(line);
