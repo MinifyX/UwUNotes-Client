@@ -34,6 +34,12 @@ behaviour has one list, one switch, and one place where a mistake is caught.
   it: the editor surface, the command palette, and the **Plugins** menu, where
   each switched-on plugin gets a submenu with its commands, like in Notepad++.
   A user who has never read this file still knows where to look.
+  A command that needs an answer before it can run asks through
+  `ask()`/`askText()` in [`lib/prompt.ts`](../apps/desktop/src/lib/prompt.ts),
+  the app's own dialog, and reports back with a toast — the column tools ask
+  which delimiter to align on this way. Label such a command with a trailing
+  `…`. Anything that needs more than one question or one text field is a
+  feature, not a plugin.
 
 ## The shape
 
