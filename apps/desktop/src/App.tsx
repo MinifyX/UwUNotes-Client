@@ -39,6 +39,7 @@ import { useNyuHat } from './lib/nyu-progress';
 import { isMac } from './lib/platform';
 import { installShortcuts } from './lib/shortcuts';
 import { startUpdateCheck } from './lib/updates';
+import { markStartup } from './lib/startup-probe';
 import { useWorkspace, windowTitle } from './lib/workspace';
 import { useSettings } from './lib/settings';
 import { useZen } from './lib/zen';
@@ -164,6 +165,7 @@ export function App() {
   // Once, when the window first shows: uncovered from the logo (the middle on the Mac, which has none).
   const appRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    if (ready) markStartup('ready');
     if (ready && appRef.current)
       revealFrom(appRef.current, document.querySelector('.uwu-titlebar-brand'));
   }, [ready]);

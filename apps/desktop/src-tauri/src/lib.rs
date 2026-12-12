@@ -19,6 +19,7 @@
 //! - [`menu`] — the macOS menu bar, built from what the page sends
 //! - [`quit`] — quitting from the Dock or at logout saves first, on macOS
 //! - [`opened`] — files the system asks the editor to open ("Open with")
+//! - [`startup`] — the start-up probe `scripts/bench-startup.mjs` measures with
 //! - [`sandbox_access`] — the Mac App Store sandbox's bookmarks, so the last
 //!   session's files open again after a restart
 //!
@@ -38,6 +39,7 @@ mod raw_ipc;
 mod sandbox_access;
 mod search;
 mod session;
+mod startup;
 mod system;
 #[cfg(feature = "self-update")]
 mod updates;
@@ -69,6 +71,7 @@ pub(crate) struct AppState {
 }
 
 pub fn run() {
+    startup::mark_main();
     system::restrict_dll_search();
 
     tracing_subscriber::fmt()
@@ -195,6 +198,7 @@ pub fn run() {
             updates::install_update,
             menu::set_app_menu,
             quit::finish_quit,
+            startup::startup_probe,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start UwUNotes");

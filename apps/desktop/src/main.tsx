@@ -28,7 +28,9 @@ import { App } from './App';
 import { baseExtensions } from './editor/setup';
 import { setBaseExtensions } from './lib/documents';
 import { applyAppearance } from './lib/settings';
+import { markStartup } from './lib/startup-probe';
 
+markStartup('script');
 applyAppearance();
 setBaseExtensions(baseExtensions);
 
