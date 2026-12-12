@@ -11,7 +11,7 @@
 //! is a question, and the user is allowed to answer yes.
 
 use std::fs;
-use std::io::Read as _;
+use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,10 @@ use crate::listing::display_path;
 /// 64 MiB. Past this the editor is not the right tool, and saying so quickly is
 /// kinder than freezing for a minute first.
 pub const MAX_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// 1 MiB. The most [`read_bytes`] hands back in one call: a page of the hex
+/// view is a few KiB, and a caller asking for a gigabyte gets the first MiB.
+pub const MAX_READ_BYTES: u64 = 1024 * 1024;
 
 /// How much of the file is inspected for NUL bytes.
 const BINARY_SNIFF_BYTES: usize = 8 * 1024;
@@ -174,6 +178,34 @@ pub fn read_file(path: &Path, forced: Option<&str>) -> FsResult<LoadedFile> {
         binary,
         encoding_source: detected.source,
     })
+}
+
+/// Up to `len` raw bytes from `offset`, capped at [`MAX_READ_BYTES`].
+///
+/// The hex view's reader: no decoding and no size limit on the file itself,
+/// because only the slice asked for is read. Past the end it returns fewer
+/// bytes, or none.
+pub fn read_bytes(path: &Path, offset: u64, len: u64) -> FsResult<Vec<u8>> {
+    if fs::metadata(path).is_ok_and(|metadata| metadata.is_dir()) {
+        return Err(FsError::IsDirectory {
+            path: path.to_path_buf(),
+        });
+    }
+    let mut file = fs::File::open(path).map_err(|error| FsError::from_io(&error, path))?;
+    // Same reason as in `read_file`: a pipe would block the read forever.
+    if !is_regular_file(&file) {
+        return Err(FsError::NotAFile {
+            path: path.to_path_buf(),
+        });
+    }
+    file.seek(SeekFrom::Start(offset))
+        .map_err(|error| FsError::from_io(&error, path))?;
+    let len = len.min(MAX_READ_BYTES);
+    let mut bytes = Vec::with_capacity(len as usize);
+    file.take(len)
+        .read_to_end(&mut bytes)
+        .map_err(|error| FsError::from_io(&error, path))?;
+    Ok(bytes)
 }
 
 /// Whether an open handle is a file on a disk rather than a pipe or a device.

@@ -32,14 +32,17 @@ type RawBody = ArrayBuffer | Uint8Array | number[];
 const utf8Decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 const utf8Encoder = new TextEncoder();
 
+function asBytes(raw: RawBody): Uint8Array {
+  return raw instanceof Uint8Array
+    ? raw
+    : raw instanceof ArrayBuffer
+      ? new Uint8Array(raw)
+      : Uint8Array.from(raw);
+}
+
 /** `u32` header length (LE), the header as JSON, then the text. */
 export function unframe<H>(raw: RawBody): { header: H; text: string } {
-  const bytes =
-    raw instanceof Uint8Array
-      ? raw
-      : raw instanceof ArrayBuffer
-        ? new Uint8Array(raw)
-        : Uint8Array.from(raw);
+  const bytes = asBytes(raw);
   if (bytes.byteLength < 4) throw new Error('Truncated reply from the file service');
   const length = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true);
   if (4 + length > bytes.byteLength) throw new Error('Truncated reply from the file service');
@@ -141,6 +144,16 @@ export const writeTextFile = (args: {
 };
 
 /** The file's current stamp, or `null` when it is gone. */
+/** Raw bytes of a file, for the hex view. Rust caps `len` at 1 MiB per call. */
+export const readBytes = async (path: string, offset: number, len: number): Promise<Uint8Array> =>
+  asBytes(await invoke<RawBody>('read_bytes', { path, offset, len }));
+
+/** The bytes a save would write for this text, without writing them. For the hex view. */
+export const encodeForDisk = async (
+  text: Uint8Array,
+  meta: { encoding: EncodingLabel; bom: boolean; eol: Eol },
+): Promise<Uint8Array> => asBytes(await sendText<RawBody>('encode_text', meta, text));
+
 export const fileStatus = (path: string) => invoke<FileStamp | null>('file_status', { path });
 
 export const listDir = (path: string) => invoke<DirEntry[]>('list_dir', { path });

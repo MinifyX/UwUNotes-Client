@@ -33,6 +33,7 @@ import { locale, N_, t } from '../../lib/i18n';
 import { toast } from '../../lib/toast';
 import { activeView } from '../../lib/views';
 import { registerDataTools } from './data-tools';
+import { registerHexView } from './hex-view';
 import { registerPlugin } from './registry';
 import { registerTaskLists } from './task-lists';
 
@@ -540,4 +541,5 @@ export function registerBuiltinPlugins(): void {
 
   registerDataTools();
   registerTaskLists();
+  registerHexView();
 }

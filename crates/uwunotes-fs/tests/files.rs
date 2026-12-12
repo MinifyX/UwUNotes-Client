@@ -16,7 +16,7 @@ use std::hash::{BuildHasher as _, Hasher as _};
 use std::path::{Path, PathBuf};
 
 use uwunotes_fs::{
-    read_file, rename_path, replace_in_files, write_file, Eol, FsError, ReplaceRequest,
+    read_bytes, read_file, rename_path, replace_in_files, write_file, Eol, FsError, ReplaceRequest,
     SearchRequest,
 };
 
@@ -402,4 +402,29 @@ fn a_rename_onto_another_file_is_still_refused() {
 
     assert!(rename_path(&from, &to).is_err());
     assert_eq!(fs::read_to_string(&to).unwrap(), "b");
+}
+
+/* ── Raw bytes (hex view) ─────────────────────────────── */
+
+#[test]
+fn read_bytes_returns_the_slice_asked_for_and_stops_at_the_end() {
+    let scratch = Scratch::new();
+    let path = scratch.join("blob.bin");
+    let content: Vec<u8> = (0..=255u8).collect();
+    fs::write(&path, &content).unwrap();
+
+    assert_eq!(read_bytes(&path, 16, 4).unwrap(), [16, 17, 18, 19]);
+    assert_eq!(read_bytes(&path, 250, 100).unwrap(), &content[250..]);
+    assert!(read_bytes(&path, 1000, 16).unwrap().is_empty());
+}
+
+#[test]
+fn read_bytes_caps_the_length() {
+    let scratch = Scratch::new();
+    let path = scratch.join("big.bin");
+    let size = uwunotes_fs::MAX_READ_BYTES as usize + 10;
+    fs::write(&path, vec![7u8; size]).unwrap();
+
+    let bytes = read_bytes(&path, 0, u64::MAX).unwrap();
+    assert_eq!(bytes.len() as u64, uwunotes_fs::MAX_READ_BYTES);
 }

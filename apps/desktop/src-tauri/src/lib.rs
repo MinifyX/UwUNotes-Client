@@ -155,6 +155,8 @@ pub fn run() {
             files::join_path,
             files::hash_text,
             files::hash_file,
+            files::read_bytes,
+            files::encode_text,
             dialogs::pick_files,
             dialogs::pick_save_path,
             dialogs::pick_folder,

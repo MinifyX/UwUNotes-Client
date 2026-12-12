@@ -47,6 +47,7 @@ import { CompareBar } from './components/CompareBar';
 import { revealFrom, UwuLabels } from '@uwusuite/design';
 import { NativeMenu } from './components/NativeMenu';
 import { HashDialog } from './components/HashDialog';
+import { HexDialog } from './components/HexDialog';
 import { CommandPalette } from './components/CommandPalette';
 import { FindBar } from './components/FindBar';
 import { GoToLine } from './components/GoToLine';
@@ -220,6 +221,7 @@ export function App() {
         {dialog === 'settings' ? <SettingsDialog /> : null}
         {dialog === 'about' ? <AboutDialog /> : null}
         {dialog === 'hash' ? <HashDialog /> : null}
+        {dialog === 'hex' ? <HexDialog /> : null}
         {dialog === 'nyu' ? <NyuDialog /> : null}
       </div>
     </UwuLabels>

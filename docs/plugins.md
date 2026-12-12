@@ -221,6 +221,23 @@ something the user asked for by name, at a moment they chose.
 `view.focus()` at the end, because the palette took the keyboard and nothing
 gives it back on its own.
 
+## When a plugin needs a window: the switch for an app feature
+
+Some Notepad++ plugins are really a window — the HEX-Editor is a grid that
+reads the disk. That does not fit the rules above, and they are not bent for
+it. Instead the window is ordinary app UI and the plugin is only its switch:
+
+- The window is a dialog in `components/` built on [`Modal.tsx`](../apps/desktop/src/components/Modal.tsx),
+  with one more name in the dialog slot of `lib/commands.ts`.
+- Disk access goes through `lib/api.ts` like every other feature.
+- The plugin registers one command that opens it, and exports a
+  `…Enabled()` helper so other app code (an offer in a prompt, a toast action)
+  can ask whether to show the way in.
+
+[`hex-view.ts`](../apps/desktop/src/editor/extensions/hex-view.ts) is the
+example: `components/HexDialog.tsx` is the window, `lib/hex-view.ts` reads the
+bytes, and the plugin decides whether binary and oversized files offer it.
+
 ## Enabling, and where the switch lives
 
 Every registered plugin appears in **Einstellungen → Erweiterungen** with its
