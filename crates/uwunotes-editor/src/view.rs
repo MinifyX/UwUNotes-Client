@@ -127,6 +127,9 @@ pub fn key_bindings() -> Vec<KeyBinding> {
     ]
 }
 
+/// [`select::select_next`] or [`select::select_all`].
+type SelectionFn = fn(&str, &[Range<usize>]) -> Vec<Range<usize>>;
+
 /// One open text document: gpui-component's code editor with line numbers,
 /// folding and colouring, plus the actions above.
 pub struct EditorPane {
@@ -165,11 +168,7 @@ impl EditorPane {
 
     /// The editor lists the active selection first; `select` keeps the
     /// newest last. The newest becomes the active one, so the view follows it.
-    fn with_selections(
-        &mut self,
-        cx: &mut Context<Self>,
-        f: fn(&str, &[Range<usize>]) -> Vec<Range<usize>>,
-    ) {
+    fn with_selections(&mut self, cx: &mut Context<Self>, f: SelectionFn) {
         self.block = None;
         self.state.update(cx, |state, cx| {
             let text = state.value();
