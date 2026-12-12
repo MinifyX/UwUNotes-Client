@@ -249,23 +249,21 @@ pub fn menu(settings: &PluginSettings) -> Menu {
         ])));
     }
     if on(COLUMNS) {
-        // Flat on purpose: the kit's menu bar draws no third menu level.
+        // Three submenus side by side: the kit's menu bar draws no third
+        // level, and one long list gets cut off at the popup's height.
         let delimiters = |align: bool| {
-            let verb = if align { "Spalten ausrichten" } else { "Ausrichtung entfernen" };
-            let mut list = vec![MenuItem::action(format!("{verb} (Trenner erkennen)"), AlignColumns { align, delimiter: None })];
+            let mut list = vec![MenuItem::action("Trenner erkennen", AlignColumns { align, delimiter: None })];
             list.extend(
                 Delimiter::ALL
                     .iter()
                     .enumerate()
-                    .map(|(ix, d)| MenuItem::action(format!("{verb}: {}", d.label()), AlignColumns { align, delimiter: Some(ix) })),
+                    .map(|(ix, d)| MenuItem::action(d.label(), AlignColumns { align, delimiter: Some(ix) })),
             );
             list
         };
-        let mut column_items = delimiters(true);
-        column_items.push(MenuItem::separator());
-        column_items.extend(delimiters(false));
-        column_items.extend([
-            MenuItem::separator(),
+        items.push(MenuItem::submenu(Menu::new("Spalten ausrichten").items(delimiters(true))));
+        items.push(MenuItem::submenu(Menu::new("Spalten-Ausrichtung entfernen").items(delimiters(false))));
+        items.push(MenuItem::submenu(Menu::new("Spalten sortieren und rechnen").items([
             MenuItem::action("Nach Blockauswahl sortieren (A–Z)", SortBlockAscending),
             MenuItem::action("Nach Blockauswahl sortieren (Z–A)", SortBlockDescending),
             MenuItem::action("Nach Blockauswahl sortieren (Zahlen aufsteigend)", SortBlockNumbersAscending),
@@ -273,8 +271,7 @@ pub fn menu(settings: &PluginSettings) -> Menu {
             MenuItem::separator(),
             MenuItem::action("Zahlenreihe einfügen…", InsertSequence),
             MenuItem::action("Markierte Zahlen summieren", SumSelection),
-        ]);
-        items.push(MenuItem::submenu(Menu::new(uwunotes_text::columns::PLUGIN_NAME).items(column_items)));
+        ])));
     }
     if on(MULTI_REPLACE) {
         items.push(MenuItem::action("Mehrfach-Ersetzen…", OpenMultiReplace));

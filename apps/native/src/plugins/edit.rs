@@ -55,6 +55,8 @@ fn transform(notes: &mut Notes, window: &mut Window, cx: &mut Context<Notes>, ch
             let new = replace_ranges(&text, &[(range.clone(), result.clone())]);
             let select = (!whole).then(|| range.start..range.start + result.len());
             put_text(&editor, &text, &new, select, window, cx);
+            // An earlier complaint no longer applies.
+            notes.set_status("", cx);
         }
         Err(message) => notes.set_status(message, cx),
     }

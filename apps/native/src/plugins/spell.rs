@@ -16,7 +16,9 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use gpui_kit::component::input::SpellChecker;
+use gpui_kit::base::input::{TextDecoration, TextDecorationCollection};
+use gpui_kit::component::input::{EditorState, InputEvent, SpellChecker};
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::*;
 use spellbook::Dictionary;
 
@@ -42,8 +44,15 @@ pub struct SpellState {
     loading: HashSet<SpellLanguage>,
     /// Tabs the user switched the check off in.
     off_in: HashSet<String>,
-    /// Tabs that have a checker now, and in which language.
-    attached: HashMap<String, SpellLanguage>,
+    /// Tabs that have a checker now, in which language, and the watch that
+    /// underlines again after every change.
+    attached: HashMap<String, Attached>,
+}
+
+struct Attached {
+    language: SpellLanguage,
+    underlines: TextDecorationCollection,
+    _watch: Subscription,
 }
 
 struct Checker {
@@ -124,27 +133,56 @@ pub fn apply(notes: &mut Notes, cx: &mut Context<Notes>) {
         let state = &mut notes.plugins.spell;
         match (&dictionary, wanted) {
             (Some(dictionary), true) => {
-                if state.attached.get(&id) == Some(&language) {
+                if state.attached.get(&id).map(|a| a.language) == Some(language) {
                     continue;
                 }
-                let checker = Checker {
+                let checker = Rc::new(Checker {
                     dictionary: dictionary.clone(),
                     german: language == SpellLanguage::De,
                     learned: learned.clone(),
                     known: RefCell::default(),
-                };
-                editor.update(cx, |editor, cx| editor.set_spell_checker(Some(Rc::new(checker)), cx));
-                state.attached.insert(id, language);
+                });
+                if let Some(old) = state.attached.remove(&id) {
+                    old.underlines.clear(cx);
+                }
+                let underlines = editor.update(cx, |editor, cx| {
+                    editor.set_spell_checker(Some(checker.clone()), cx);
+                    editor.create_decorations_collection(Vec::new(), cx)
+                });
+                underline(&editor, &checker, &underlines, cx);
+                let watch = cx.subscribe(&editor, {
+                    let underlines = underlines.clone();
+                    move |_, editor, event: &InputEvent, cx| {
+                        if matches!(event, InputEvent::Change) {
+                            underline(&editor, &checker, &underlines, cx);
+                        }
+                    }
+                });
+                state.attached.insert(id, Attached { language, underlines, _watch: watch });
             }
             _ => {
-                if state.attached.remove(&id).is_some() {
+                if let Some(old) = state.attached.remove(&id) {
                     editor.update(cx, |editor, cx| editor.set_spell_checker(None, cx));
+                    old.underlines.clear(cx);
                 }
             }
         }
     }
 }
 
+/// The kit underlines the checker's findings only in a plain input, not in
+/// the code editor every tab uses. So they go into a decoration collection of
+/// the editor's own, drawn as the same red wavy line. Guesses and "learn"
+/// still come from the checker through the context menu.
+fn underline(editor: &Entity<EditorState>, checker: &Checker, underlines: &TextDecorationCollection, cx: &mut App) {
+    let text = editor.read(cx).value().to_string();
+    let words = checker.misspelled_words(&text, cx);
+    let style = HighlightStyle {
+        underline: Some(UnderlineStyle { color: Some(cx.theme().danger), thickness: px(1.), wavy: true }),
+        ..Default::default()
+    };
+    underlines.set(words.into_iter().map(|range| TextDecoration::new(range, style)).collect(), cx);
+}
 fn start_loading(language: SpellLanguage, cx: &mut Context<Notes>, state: &mut SpellState) {
     if !state.loading.insert(language) {
         return;
