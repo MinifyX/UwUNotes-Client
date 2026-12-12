@@ -143,7 +143,8 @@ export async function snapshotDoc(
   force = false,
 ): Promise<HistorySnapshot['status'] | null> {
   const doc = getDoc(id);
-  if (!doc) return null;
+  // A large file's state is an empty stand-in, not its text.
+  if (!doc || doc.meta.large) return null;
   const key = historyKeyOf(doc.meta);
   const name = keyString(key);
   const text = doc.state.doc;

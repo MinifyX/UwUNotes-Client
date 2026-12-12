@@ -66,5 +66,22 @@
   "{extension}-Datei": "{extension} file",
   "Nicht sauber dekodierte Datei speichern?": "Save a file that did not decode cleanly?",
   "{name} ließ sich nicht sauber dekodieren. Beim Speichern werden die ersetzten Zeichen geschrieben, und die ursprünglichen Bytes an diesen Stellen gehen verloren.": "{name} did not decode cleanly. Saving writes the replacement characters, and the original bytes in those places are lost.",
-  "{name} ist schon in einem anderen Tab offen. Schließe ihn zuerst.": "{name} is already open in another tab. Close that one first."
+  "{name} ist schon in einem anderen Tab offen. Schließe ihn zuerst.": "{name} is already open in another tab. Close that one first.",
+  "Große Dateien sind nur zum Lesen geöffnet.": "Large files are open read-only.",
+  "Suche …": "Searching …",
+  "Zeile {line}, am anderen Ende weiter": "Line {line}, wrapped around",
+  "Nichts gefunden": "Nothing found",
+  "{lines} Zeilen": "{lines} lines",
+  "zähle … {percent} %": "counting … {percent} %",
+  "als UTF-8 angezeigt": "shown as UTF-8",
+  "Öffne …": "Opening …",
+  "Große Datei, nur lesen": "Large file, read-only",
+  "In der ganzen Datei suchen": "Search the whole file",
+  "Vorheriger Treffer": "Previous match",
+  "Nächster Treffer": "Next match",
+  "Groß-/Kleinschreibung beachten": "Match case",
+  "Neue Zeilen laufend nachladen, wie tail -f": "Keep loading new lines, like tail -f",
+  "Live verfolgen": "Follow live",
+  "Inhalt der Datei": "File contents",
+  "Zeile hier gekürzt": "Line cut off here"
 }

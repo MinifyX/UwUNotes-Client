@@ -1,0 +1,62 @@
+[package]
+name = "uwunotes-editor"
+description = "The editor of native UwUNotes: Cisco grammar, multi-selection, column mode, folding, large files"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+repository = "https://github.com/MinifyX/UwUNotes-Client"
+publish = false
+
+# Outside the root workspace like apps/native: the `gpui` feature pulls GPUI,
+# which the Tauri jobs neither need nor can build. Without it the crate is
+# plain Rust and its tests run anywhere (`cargo test` in this folder).
+[features]
+default = []
+gpui = ["dep:gpui-kit"]
+
+[dependencies]
+tree-sitter = "0.27"
+tree-sitter-language = "0.1"
+uwunotes-fs = { path = "../uwunotes-fs" }
+
+# Same pin as apps/native. The grammars named here are the languages the
+# editor colours; each one is a few hundred KB of binary, none costs start time.
+[dependencies.gpui-kit]
+version = "=0.13.0"
+optional = true
+features = [
+  "tree-sitter-bash",
+  "tree-sitter-c",
+  "tree-sitter-cpp",
+  "tree-sitter-csharp",
+  "tree-sitter-css",
+  "tree-sitter-diff",
+  "tree-sitter-go",
+  "tree-sitter-html",
+  "tree-sitter-java",
+  "tree-sitter-javascript",
+  "tree-sitter-lua",
+  "tree-sitter-make",
+  "tree-sitter-markdown",
+  "tree-sitter-markdown-inline",
+  "tree-sitter-php",
+  "tree-sitter-python",
+  "tree-sitter-rust",
+  "tree-sitter-sql",
+  "tree-sitter-toml",
+  "tree-sitter-tsx",
+  "tree-sitter-typescript",
+  "tree-sitter-yaml",
+]
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

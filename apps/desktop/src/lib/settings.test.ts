@@ -18,6 +18,7 @@ import {
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   getSettings,
+  nyuOn,
   POMODORO_LIMITS,
   resetSettings,
   sanitize,
@@ -299,5 +300,19 @@ describe('the Nyu group', () => {
     expect(settings.pomodoroBreakMinutes).toBe(POMODORO_LIMITS.break[1]);
     expect(settings.pomodoroLongBreakMinutes).toBe(DEFAULT_SETTINGS.pomodoroLongBreakMinutes);
     expect(settings.pomodoroLongEvery).toBe(4);
+  });
+
+  it('lets the mode override the switches without losing them', () => {
+    expect(sanitize({ nyuMode: 'loud' }).nyuMode).toBe('quiet');
+    const normal = sanitize({ nyuMode: 'normal' });
+    expect(nyuOn(normal, 'nyuTips')).toBe(true);
+    const quiet = sanitize({ nyuMode: 'quiet' });
+    expect(nyuOn(quiet, 'nyuCompanion')).toBe(true);
+    expect(nyuOn(quiet, 'nyuTips')).toBe(false);
+    expect(nyuOn(quiet, 'nyuGimmicks')).toBe(false);
+    expect(quiet.nyuTips).toBe(true);
+    const off = sanitize({ nyuMode: 'off' });
+    expect(nyuOn(off, 'nyuCompanion')).toBe(false);
+    expect(nyuOn(off, 'nyuLevels')).toBe(false);
   });
 });
