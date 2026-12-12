@@ -1,0 +1,17 @@
+[package]
+name = "uwunotes-search"
+description = "Find in files as a running thing: events, and cancelling by id"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# The walk, the matching and the error shape; this crate only runs it.
+uwunotes-fs.workspace = true
+
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
