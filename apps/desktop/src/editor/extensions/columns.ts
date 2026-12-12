@@ -30,12 +30,14 @@ export function splitCells(line: string, delimiter: Delimiter): string[] {
     cells[0] = indent + cells[0];
     return cells;
   }
-  // Quote-aware, so "Berlin, Mitte" stays one CSV cell.
+  // Quote-aware, so "Berlin, Mitte" stays one CSV cell. A quote opens only at
+  // the start of a cell (or as the second half of ""), so an inch mark or a
+  // stray quote in a log line does not swallow the rest of it.
   const cells: string[] = [];
   let cell = '';
   let quoted = false;
   for (const char of line) {
-    if (char === '"') quoted = !quoted;
+    if (char === '"' && (quoted || cell.trim() === '' || cell.endsWith('"'))) quoted = !quoted;
     if (char === delimiter && !quoted) {
       cells.push(cell);
       cell = '';
@@ -174,11 +176,12 @@ export function parseSequence(
   if (!match) return null;
   const startText = match[1] ?? '0';
   const digits = startText.replace(/^[+-]/, '');
-  return {
-    start: Number(startText),
-    step: match[2] === undefined ? 1 : Number(match[2]),
-    width: digits.startsWith('0') ? digits.length : 0,
-  };
+  const start = Number(startText);
+  const step = match[2] === undefined ? 1 : Number(match[2]);
+  // Past 2^53 the sums go wrong and String() switches to "1e+21".
+  if (!Number.isSafeInteger(start) || !Number.isSafeInteger(step) || digits.length > 15)
+    return null;
+  return { start, step, width: digits.startsWith('0') ? digits.length : 0 };
 }
 
 export function sequence(start: number, step: number, width: number, count: number): string[] {
@@ -192,13 +195,17 @@ export function sequence(start: number, step: number, width: number, count: numb
 /* ── Commands ──────────────────────────────────────────── */
 
 /** The whole lines the selection touches, or every line when nothing is selected. */
-function lineBlock(state: EditorState): { from: number; to: number; lines: string[] } {
+export function lineBlock(state: EditorState): { from: number; to: number; lines: string[] } {
   const { ranges } = state.selection;
   const empty = ranges.every((range) => range.empty);
-  const first = state.doc.lineAt(empty ? 0 : Math.min(...ranges.map((range) => range.from)));
-  const last = state.doc.lineAt(
-    empty ? state.doc.length : Math.max(...ranges.map((range) => range.to)),
-  );
+  // Ranges are sorted, so the first starts lowest and the last ends highest.
+  const lastRange = ranges[ranges.length - 1];
+  const from = empty ? 0 : (ranges[0]?.from ?? 0);
+  let to = empty || !lastRange ? state.doc.length : lastRange.to;
+  // A selection dragged down to the start of a line does not contain that line.
+  if (lastRange && !lastRange.empty && to > from && state.doc.lineAt(to).from === to) to -= 1;
+  const first = state.doc.lineAt(from);
+  const last = state.doc.lineAt(to);
   const lines: string[] = [];
   for (let number = first.number; number <= last.number; number += 1) {
     lines.push(state.doc.line(number).text);
@@ -206,11 +213,26 @@ function lineBlock(state: EditorState): { from: number; to: number; lines: strin
   return { from: first.from, to: last.to, lines };
 }
 
-function replaceBlock(view: EditorView, block: { from: number; to: number }, lines: string[]) {
-  const insert = lines.join(view.state.lineBreak);
-  if (insert !== view.state.sliceDoc(block.from, block.to)) {
+/**
+ * Line by line rather than one big replacement: unchanged lines stay untouched,
+ * so bookmarks, the git gutter and the undo entry only see what really moved.
+ */
+function replaceBlock(
+  view: EditorView,
+  block: { from: number; to: number; lines: string[] },
+  lines: string[],
+) {
+  const { doc } = view.state;
+  const firstNumber = doc.lineAt(block.from).number;
+  const changes = lines.flatMap((text, index) => {
+    if (text === block.lines[index]) return [];
+    const line = doc.line(firstNumber + index);
+    return [{ from: line.from, to: line.to, insert: text }];
+  });
+  if (changes.length > 0) {
+    const insert = lines.join(view.state.lineBreak);
     view.dispatch({
-      changes: { from: block.from, to: block.to, insert },
+      changes,
       selection: EditorSelection.range(block.from, block.from + insert.length),
       scrollIntoView: true,
       userEvent: 'input.format',
