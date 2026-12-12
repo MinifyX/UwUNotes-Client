@@ -49,6 +49,7 @@ import { macroLabel, useMacros } from '../lib/macros';
 import { ask } from '../lib/prompt';
 import {
   AUTOSAVE_CHOICES,
+  LARGE_FILE_CHOICES,
   FONT_SIZE_MAX,
   FONT_SIZE_MIN,
   HISTORY_RETENTION_CHOICES,
@@ -411,6 +412,15 @@ function SettingsBody() {
                   label: autosaveLabel(seconds),
                 }))}
                 onChange={(autosaveSeconds) => write({ autosaveSeconds })}
+              />
+              <SelectField
+                label={t('Große Dateien ab')}
+                hint={t(
+                  'Größere Dateien öffnen sofort, aber nur zum Lesen und ohne Hervorhebung. Gut für Logs und Dumps.',
+                )}
+                value={settings.largeFileMb}
+                options={LARGE_FILE_CHOICES.map((mb) => ({ value: mb, label: `${mb} MB` }))}
+                onChange={(largeFileMb) => write({ largeFileMb })}
               />
               <EncodingField
                 label={t('Kodierung für neue Dateien')}

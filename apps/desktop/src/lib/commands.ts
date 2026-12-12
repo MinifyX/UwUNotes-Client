@@ -85,6 +85,7 @@ import { pluginCommands } from '../editor/extensions/registry';
 import { applyDocLanguage } from '../editor/setup';
 import { LANGUAGES } from '../editor/languages';
 import { getFind } from './find';
+import { requestLarge } from './large-files';
 import { findAllFromBar } from './project-search';
 
 export type Command = {
@@ -140,6 +141,15 @@ export function useUiState(): UiState {
 }
 
 export function openDialog(name: DialogName): void {
+  // A large file has its own search and line field; the editor's find bar
+  // would search the empty stand-in behind it.
+  if (name === 'find' || name === 'replace' || name === 'gotoLine') {
+    const active = activeDocId();
+    if (active && getMeta(active)?.large) {
+      requestLarge(name === 'gotoLine' ? 'gotoLine' : 'find');
+      return;
+    }
+  }
   if (ui.dialog !== name) commitUi({ dialog: name });
 }
 

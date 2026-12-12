@@ -141,6 +141,44 @@ export const writeTextFile = (args: {
 };
 
 /** The file's current stamp, or `null` when it is gone. */
+/* ── Large files ───────────────────────────────────────── */
+
+/** What Rust knows about a large file. `lines` grows until `complete`. */
+export type LargeInfo = {
+  path: string;
+  encoding: string;
+  lossy: boolean;
+  lines: number;
+  indexed: number;
+  complete: boolean;
+  stamp: FileStamp;
+};
+
+export type LargeLine = { text: string; cut: boolean };
+
+export type LargeQuery = {
+  text: string;
+  regex: boolean;
+  caseSensitive: boolean;
+  wholeWord: boolean;
+};
+
+/** A match; `start`/`end` index the line's string. */
+export type LargeHit = { line: number; start: number; end: number; wrapped: boolean };
+
+export const largeOpen = (path: string) => invoke<LargeInfo>('large_open', { path });
+export const largeIndex = (path: string) => invoke<LargeInfo>('large_index', { path });
+export const largeLines = (path: string, first: number, count: number) =>
+  invoke<LargeLine[]>('large_lines', { path, first, count });
+export const largeFind = (
+  path: string,
+  query: LargeQuery,
+  line: number,
+  column: number,
+  backward: boolean,
+) => invoke<LargeHit | null>('large_find', { path, query, line, column, backward });
+export const largeClose = (path: string) => invoke<void>('large_close', { path });
+
 export const fileStatus = (path: string) => invoke<FileStamp | null>('file_status', { path });
 
 export const listDir = (path: string) => invoke<DirEntry[]>('list_dir', { path });

@@ -31,6 +31,7 @@ mod files;
 mod fonts;
 mod git;
 mod history;
+mod large;
 mod menu;
 mod opened;
 mod quit;
@@ -124,6 +125,7 @@ pub fn run() {
                 directory.join("history"),
             )));
 
+            app.manage(large::LargeFiles::default());
             app.manage(AppState {
                 session: Arc::new(SessionStore::new(&directory)),
                 config_directory: directory,
@@ -155,6 +157,11 @@ pub fn run() {
             files::join_path,
             files::hash_text,
             files::hash_file,
+            large::large_open,
+            large::large_index,
+            large::large_lines,
+            large::large_find,
+            large::large_close,
             dialogs::pick_files,
             dialogs::pick_save_path,
             dialogs::pick_folder,
