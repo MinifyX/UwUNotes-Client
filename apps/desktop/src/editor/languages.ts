@@ -1,13 +1,12 @@
 /**
  * Which grammar a file gets, and when it is paid for.
  *
- * Two tiers on purpose. The ten languages people actually open all day are
- * imported statically: they sit in the main bundle, so a `.ts` file is
- * highlighted in the frame it appears in, with no loading flicker on the first
- * paint of a restored session. Everything else comes from
- * `@codemirror/language-data`, whose entries each carry their own dynamic
- * `import()` — Vite splits those into separate chunks, and a user who never
- * opens a Clojure file never downloads the Clojure parser.
+ * Every grammar is a dynamic `import()`, so none of them is parsed before the
+ * first file is on screen: start-up time beats a highlighted first frame,
+ * and the chunk comes off the local disk a frame or two later. The ten
+ * languages people open all day are listed first and by hand; everything else
+ * comes from `@codemirror/language-data`, and a user who never opens a Clojure
+ * file never loads the Clojure parser.
  *
  * Matching order is exact file name, then extension, then the stem before the
  * first dot. That order is load-bearing: `Dockerfile` has no extension at all,
@@ -18,17 +17,11 @@
  * `editor/setup.ts` does the dispatching.
  */
 
-import { css } from '@codemirror/lang-css';
-import { html } from '@codemirror/lang-html';
-import { javascript } from '@codemirror/lang-javascript';
-import { json } from '@codemirror/lang-json';
-import { markdown } from '@codemirror/lang-markdown';
-import { python } from '@codemirror/lang-python';
-import { rust } from '@codemirror/lang-rust';
 import { languages as bundledLanguages } from '@codemirror/language-data';
 import type { Extension } from '@codemirror/state';
 import type { DocMeta } from '../lib/documents';
 import { ciscoIos } from './lang/cisco-ios';
+import { loadUdlSpecs, saveUdlSpecs, udlLanguage, type UdlSpec } from './lang/udl';
 
 export type LanguageEntry = {
   /** Stable across releases: it is stored in the session as `languageOverride`. */
@@ -60,25 +53,29 @@ const FIRST_CLASS: LanguageEntry[] = [
     id: 'javascript',
     name: 'JavaScript',
     extensions: ['js', 'mjs', 'cjs'],
-    load: async () => javascript(),
+    load: () => import('@codemirror/lang-javascript').then((m) => m.javascript()),
   },
   {
     id: 'jsx',
     name: 'JavaScript (JSX)',
     extensions: ['jsx'],
-    load: async () => javascript({ jsx: true }),
+    load: () => import('@codemirror/lang-javascript').then((m) => m.javascript({ jsx: true })),
   },
   {
     id: 'typescript',
     name: 'TypeScript',
     extensions: ['ts', 'mts', 'cts'],
-    load: async () => javascript({ typescript: true }),
+    load: () =>
+      import('@codemirror/lang-javascript').then((m) => m.javascript({ typescript: true })),
   },
   {
     id: 'tsx',
     name: 'TypeScript (TSX)',
     extensions: ['tsx'],
-    load: async () => javascript({ typescript: true, jsx: true }),
+    load: () =>
+      import('@codemirror/lang-javascript').then((m) =>
+        m.javascript({ typescript: true, jsx: true }),
+      ),
   },
   {
     id: 'json',
@@ -87,7 +84,7 @@ const FIRST_CLASS: LanguageEntry[] = [
     // as an error, which is honest — `tsconfig.json` is the one lying.
     extensions: ['json', 'jsonc', 'json5', 'webmanifest'],
     filenames: ['.prettierrc', '.babelrc', '.eslintrc'],
-    load: async () => json(),
+    load: () => import('@codemirror/lang-json').then((m) => m.json()),
   },
   {
     id: 'markdown',
@@ -97,20 +94,23 @@ const FIRST_CLASS: LanguageEntry[] = [
     // Fenced code blocks get their own grammar, loaded the same lazy way as
     // everything else in the long tail. A Markdown file full of shell snippets
     // is the common case, not an exotic one.
-    load: async () => markdown({ codeLanguages: bundledLanguages }),
+    load: () =>
+      import('@codemirror/lang-markdown').then((m) =>
+        m.markdown({ codeLanguages: bundledLanguages }),
+      ),
   },
   {
     id: 'rust',
     name: 'Rust',
     extensions: ['rs'],
-    load: async () => rust(),
+    load: () => import('@codemirror/lang-rust').then((m) => m.rust()),
   },
   {
     id: 'python',
     name: 'Python',
     extensions: ['py', 'pyw', 'pyi'],
     filenames: ['SConstruct', 'wscript'],
-    load: async () => python(),
+    load: () => import('@codemirror/lang-python').then((m) => m.python()),
   },
   {
     id: 'html',
@@ -118,13 +118,13 @@ const FIRST_CLASS: LanguageEntry[] = [
     // Vue and Svelte files are HTML with extra rules; the HTML grammar gets
     // the template and the embedded script right, which is most of the file.
     extensions: ['html', 'htm', 'xhtml', 'vue', 'svelte'],
-    load: async () => html(),
+    load: () => import('@codemirror/lang-html').then((m) => m.html()),
   },
   {
     id: 'css',
     name: 'CSS',
     extensions: ['css', 'pcss', 'postcss'],
-    load: async () => css(),
+    load: () => import('@codemirror/lang-css').then((m) => m.css()),
   },
   {
     // Not in `@codemirror/language-data`; network configs are what this editor
@@ -169,8 +169,26 @@ const LONG_TAIL: LanguageEntry[] = bundledLanguages
     load: () => description.load().then((support) => support.extension),
   }));
 
-/** First class, then the long tail, then plain text as the last resort. */
-export const LANGUAGES: LanguageEntry[] = [...FIRST_CLASS, ...LONG_TAIL, PLAIN_TEXT];
+function udlEntry(spec: UdlSpec): LanguageEntry {
+  return {
+    id: spec.id,
+    name: `${spec.name} (Notepad++)`,
+    extensions: spec.extensions,
+    load: async () => udlLanguage(spec),
+  };
+}
+
+/**
+ * Imported Notepad++ languages, then first class, then the long tail, then
+ * plain text as the last resort. Imported ones go first because in Notepad++
+ * a UDL's extension beats the built-in grammar, and the user chose it.
+ */
+export const LANGUAGES: LanguageEntry[] = [
+  ...loadUdlSpecs().map(udlEntry),
+  ...FIRST_CLASS,
+  ...LONG_TAIL,
+  PLAIN_TEXT,
+];
 
 const byId = new Map(LANGUAGES.map((entry) => [entry.id, entry]));
 const byFilename = new Map<string, LanguageEntry>();
@@ -219,6 +237,24 @@ const EXTRA_FILENAMES: Record<string, string> = {
 for (const [filename, key] of Object.entries(EXTRA_FILENAMES)) {
   const entry = byId.get(key) ?? byExtension.get(key);
   if (entry) byFilename.set(filename, entry);
+}
+
+/**
+ * Adds (or replaces, by id) imported languages, stores them, and makes them
+ * pickable and matchable straight away — no restart.
+ */
+export function addUserLanguages(specs: readonly UdlSpec[]): void {
+  if (specs.length === 0) return;
+  const ids = new Set(specs.map((spec) => spec.id));
+  saveUdlSpecs([...loadUdlSpecs().filter((spec) => !ids.has(spec.id)), ...specs]);
+  for (const spec of specs) {
+    const entry = udlEntry(spec);
+    const old = LANGUAGES.findIndex((existing) => existing.id === spec.id);
+    if (old >= 0) LANGUAGES.splice(old, 1);
+    LANGUAGES.unshift(entry);
+    byId.set(entry.id, entry);
+    for (const extension of entry.extensions) byExtension.set(extension, entry);
+  }
 }
 
 /** Languages a file name may resolve to that its content is allowed to overrule. */
