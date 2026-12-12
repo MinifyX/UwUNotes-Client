@@ -3747,7 +3747,7 @@ and it exists for bug reports: quiet {
   z-index: 30;
   top: 44px;
   right: 22px;
-  width: min(380px, calc(100% - 44px));
+  width: min(440px, calc(100% - 44px));
   gap: 8px;
   padding: 10px 12px 12px;
   border: 1px solid var(--uwu-border);
@@ -3855,6 +3855,398 @@ and it exists for bug reports: quiet {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* ── Einfach mode: building blocks ─────────────────────── */
+
+.findbar-mode,
+.findbar-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.findbar-mode {
+  justify-content: space-between;
+}
+
+.findbar-segments {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--uwu-radius-pill);
+  background: var(--uwu-canvas);
+}
+
+.findbar-segment {
+  padding: 3px 12px;
+  border: 0;
+  border-radius: var(--uwu-radius-pill);
+  background: transparent;
+  color: var(--uwu-muted);
+  font-weight: 600;
+}
+
+.findbar-segment[aria-pressed='true'] {
+  background: var(--uwu-surface);
+  color: var(--uwu-ink);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+}
+
+.findbar-anchor {
+  position: relative;
+}
+
+.findbar-anchor > .findbar-button {
+  display: flex;
+  gap: 4px;
+}
+
+.findbar-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--uwu-pink-ink);
+  text-decoration: underline;
+}
+
+.findbar-hint,
+.findbar-describe {
+  margin: 0;
+  font-size: 12px;
+  color: var(--uwu-muted);
+}
+
+.findbar-describe {
+  line-height: 1.4;
+}
+
+.findbar-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* The field: a one-line CodeMirror dressed as an input. */
+.pattern-field {
+  min-width: 0;
+  border: 1px solid var(--uwu-border);
+  border-radius: var(--uwu-radius-control);
+  background: var(--uwu-canvas);
+  color: var(--uwu-ink);
+}
+
+.pattern-field:focus-within {
+  border-color: var(--uwu-pink);
+}
+
+.pattern-field-invalid {
+  border-color: var(--uwu-warning-ink);
+}
+
+.pattern-field .cm-editor {
+  background: transparent;
+}
+
+.pattern-field .cm-editor.cm-focused {
+  outline: none;
+}
+
+.pattern-field .cm-scroller {
+  overflow-x: auto;
+  font-family: var(--uwu-mono);
+  line-height: 1.6;
+  scrollbar-width: none;
+}
+
+.pattern-field .cm-content {
+  padding: 4px 8px;
+  caret-color: var(--uwu-ink);
+}
+
+.pattern-field .cm-line {
+  padding: 0;
+}
+
+.pattern-field .cm-placeholder {
+  color: var(--uwu-muted);
+}
+
+.pattern-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 1px;
+  padding: 0 8px 0 3px;
+  border-radius: var(--uwu-radius-pill);
+  background: var(--uwu-pink-tint);
+  color: var(--uwu-pink-ink);
+  font-family: var(--uwu-font);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+  vertical-align: 1px;
+  cursor: pointer;
+}
+
+.pattern-chip:not(:has(b)) {
+  padding-left: 8px;
+}
+
+.pattern-chip b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--uwu-pink-solid);
+  color: var(--uwu-on-pink);
+  font-size: 10.5px;
+}
+
+.pattern-chip-ref {
+  background: var(--uwu-pink-solid);
+  color: var(--uwu-on-pink);
+  cursor: text;
+}
+
+.pattern-chip-ref b {
+  background: var(--uwu-on-pink);
+  color: var(--uwu-pink-ink);
+}
+
+.findbar-refbutton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px 2px 3px;
+  border: 1px solid var(--uwu-border);
+  border-radius: var(--uwu-radius-pill);
+  background: var(--uwu-surface);
+  color: var(--uwu-ink);
+  font-size: 12px;
+}
+
+.findbar-refbutton:not(:has(b)) {
+  padding-left: 9px;
+}
+
+.findbar-refbutton b {
+  display: inline-grid;
+  place-items: center;
+  min-width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--uwu-pink-tint);
+  color: var(--uwu-pink-ink);
+  font-size: 10.5px;
+}
+
+/* Menus and the chip options: float over the bar, never push it around. */
+.findbar-popup {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 4px);
+  left: 0;
+  display: grid;
+  gap: 2px;
+  width: 280px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--uwu-border);
+  border-radius: var(--uwu-radius-card);
+  background: var(--uwu-surface);
+  box-shadow: var(--uwu-shadow-float);
+}
+
+.findbar-anchor:last-child > .findbar-popup-wide,
+.findbar-mode .findbar-popup {
+  right: 0;
+  left: auto;
+  width: 330px;
+}
+
+.findbar-chip-options {
+  position: static;
+  width: auto;
+  gap: 8px;
+  padding: 10px;
+}
+
+.findbar-popup-head {
+  margin: 6px 6px 2px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--uwu-muted);
+}
+
+.findbar-chip-options .findbar-popup-head {
+  margin: 0;
+  font-size: 13px;
+  color: var(--uwu-ink);
+}
+
+.findbar-popup-row {
+  display: flex;
+  align-items: center;
+}
+
+.findbar-popup-item {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 1px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--uwu-radius-control);
+  background: transparent;
+  color: var(--uwu-ink);
+  text-align: left;
+}
+
+.findbar-popup-item:hover:not(:disabled),
+.findbar-popup-item:focus-visible {
+  background: var(--uwu-pink-tint);
+  outline: none;
+}
+
+.findbar-popup-item small,
+.findbar-popup-item span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.findbar-popup-item small {
+  font-size: 11.5px;
+  color: var(--uwu-muted);
+}
+
+.findbar-popup-item small:only-of-type {
+  font-family: inherit;
+}
+
+.findbar-popup-wide .findbar-popup-item small {
+  font-family: var(--uwu-mono);
+}
+
+.findbar-popup-save span {
+  color: var(--uwu-pink-ink);
+  font-weight: 600;
+}
+
+.findbar-popup-name {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+}
+
+.findbar-popup-name .findbar-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Preview and near misses: one row per match, the change marked in place. */
+.findbar-preview > summary {
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--uwu-muted);
+}
+
+.findbar-preview ul,
+.findbar-near ul {
+  display: grid;
+  max-height: 220px;
+  margin: 6px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--uwu-border);
+  border-radius: var(--uwu-radius-control);
+  list-style: none;
+}
+
+.findbar-preview li,
+.findbar-near li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 3px 6px;
+  border-bottom: 1px solid var(--uwu-hairline);
+}
+
+.findbar-preview li:last-child,
+.findbar-near li:last-child {
+  border-bottom: 0;
+}
+
+.findbar-preview li > input {
+  margin-top: 3px;
+}
+
+.findbar-preview li > button,
+.findbar-near li > button {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--uwu-ink);
+  text-align: left;
+}
+
+.findbar-preview-off {
+  opacity: 0.5;
+}
+
+.findbar-preview-line {
+  flex: none;
+  min-width: 3ch;
+  color: var(--uwu-muted);
+  font-family: var(--uwu-mono);
+  font-size: 11.5px;
+  text-align: right;
+}
+
+.findbar-preview-text {
+  min-width: 0;
+  font-family: var(--uwu-mono);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.findbar-preview del {
+  border-radius: 3px;
+  background: var(--uwu-danger-tint);
+  color: var(--uwu-danger-ink);
+}
+
+.findbar-preview ins {
+  border-radius: 3px;
+  background: var(--uwu-success-tint);
+  color: var(--uwu-success-ink);
+  text-decoration: none;
+}
+
+.findbar-preview-off del {
+  text-decoration: none;
+}
+
+.findbar-preview-off ins {
+  display: none;
+}
+
+.findbar-near > p {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--uwu-warning-ink);
 }
 
 /* ── Hash tool ─────────────────────────────────────────── */
