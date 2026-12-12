@@ -73,7 +73,7 @@ import {
   type PomodoroState,
 } from './nyu-pomodoro';
 import { promptOpen } from './prompt';
-import { getSettings } from './settings';
+import { getSettings, nyuOn } from './settings';
 import { shortcutLabel } from './shortcuts';
 import { playChime } from './sound';
 import { dismissToast, errorShowing, toast } from './toast';
@@ -143,7 +143,9 @@ const cooldowns = new Cooldowns();
  */
 function companionReact(key: string, cooldownMs: number, reaction: Omit<Reaction, 'id'>): boolean {
   const settings = getSettings();
-  if (!settings.nyuCompanion || zenShowing() || badNewsShowing()) return false;
+  if (!nyuOn(settings, 'nyuCompanion') || zenShowing() || badNewsShowing()) return false;
+  // Quiet: she still beams at a save, but nothing else makes her move.
+  if (settings.nyuMode === 'quiet' && key !== 'saved') return false;
   if (!cooldowns.allow(`react:${key}`, cooldownMs, Date.now())) return false;
   const still = !motionOk();
   react({
@@ -156,7 +158,9 @@ function companionReact(key: string, cooldownMs: number, reaction: Omit<Reaction
 
 /** A line in her speech bubble — the playful tone only, and only when she is there. */
 function companionSay(text: string, ms?: number): void {
-  if (!playful() || !getSettings().nyuCompanion || zenShowing() || badNewsShowing()) return;
+  const settings = getSettings();
+  if (!playful() || settings.nyuMode !== 'normal' || !nyuOn(settings, 'nyuCompanion')) return;
+  if (zenShowing() || badNewsShowing()) return;
   say(text, ms);
 }
 
@@ -222,6 +226,8 @@ let noticeSince = 0;
 let noticeToast = 0;
 
 function queueNotice(achievements: readonly string[], level: LevelStep | null): void {
+  // Quiet: progress is still counted, but no toast; the Nyu-Zentrale shows it.
+  if (getSettings().nyuMode !== 'normal') return;
   for (const id of achievements)
     if (!pendingAchievements.includes(id)) pendingAchievements.push(id);
   if (level) {
@@ -295,7 +301,7 @@ export function noticeText(achievements: readonly string[], level: LevelStep | n
 }
 
 function count(event: ProgressEvent): void {
-  if (!getSettings().nyuLevels) return;
+  if (!nyuOn(getSettings(), 'nyuLevels')) return;
   const now = Date.now();
   const before = getProgress();
   const gain = gainEvent(before, event, now, lastCounted.get(event));
@@ -305,7 +311,7 @@ function count(event: ProgressEvent): void {
 }
 
 function countDay(): void {
-  if (!getSettings().nyuLevels) return;
+  if (!nyuOn(getSettings(), 'nyuLevels')) return;
   const before = getProgress();
   const gain = touchDay(before, new Date());
   if (gain.progress === before) return;
@@ -321,7 +327,7 @@ let lastMinute = -1;
 let nightOwlSaid = false;
 
 function scheduleCaretLook(): void {
-  if (lookFrame || !motionOk() || !getSettings().nyuCompanion) return;
+  if (lookFrame || !motionOk() || !nyuOn(getSettings(), 'nyuCompanion')) return;
   lookFrame = requestAnimationFrame(() => {
     lookFrame = 0;
     const view = activeView();
@@ -342,7 +348,7 @@ function typed(chars: number, lines: number, now: number): void {
       companionSay(t('Nachteule! Nyu hält mit dir durch.'), 6 * SECOND);
     }
   }
-  if (!getSettings().nyuLevels) return;
+  if (!nyuOn(getSettings(), 'nyuLevels')) return;
   const before = getProgress();
   const gain = gainTyping(before, { chars, lines }, now);
   commitGain(gain.progress, before, false);
@@ -368,7 +374,7 @@ const EGG_REACTIONS: Record<EggWord, { reaction: Omit<Reaction, 'id'>; line: str
 };
 
 function onEgg(word: EggWord): void {
-  if (!getSettings().nyuGimmicks) return;
+  if (!nyuOn(getSettings(), 'nyuGimmicks')) return;
   const now = Date.now();
   if (!cooldowns.allow('egg', 8 * SECOND, now)) return;
   if (!cooldowns.allow(`egg:${word}`, 20 * SECOND, now)) return;
@@ -380,7 +386,7 @@ function onEgg(word: EggWord): void {
 }
 
 function onKonami(): void {
-  if (!getSettings().nyuGimmicks) return;
+  if (!nyuOn(getSettings(), 'nyuGimmicks')) return;
   if (!cooldowns.allow('konami', 10 * SECOND, Date.now())) return;
   dance();
   count('konami');
@@ -396,7 +402,7 @@ export function dance(): void {
 
 /** Someone petted her: hearts and a purr, or a dizzy face after one click too many. */
 export function petCompanion(): void {
-  if (!getSettings().nyuGimmicks) {
+  if (!nyuOn(getSettings(), 'nyuGimmicks')) {
     companionReact('pet-plain', 1 * SECOND, { mood: 'uwu', motion: null, burst: null, ms: 900 });
     return;
   }
@@ -457,7 +463,7 @@ function onPointerMove(event: PointerEvent): void {
   // must cost nothing on the other ninety frames.
   if (event.timeStamp - lastPointer < 90) return;
   lastPointer = event.timeStamp;
-  if (!motionOk() || !getSettings().nyuCompanion) return;
+  if (!motionOk() || !nyuOn(getSettings(), 'nyuCompanion')) return;
   lookAt(event.clientX, event.clientY);
 }
 
@@ -621,7 +627,7 @@ function onDocumentsChanged(): void {
   const previous = lastTabCount;
   lastTabCount = open;
   if (open === previous) return;
-  if (getSettings().nyuLevels) {
+  if (nyuOn(getSettings(), 'nyuLevels')) {
     const before = getProgress();
     const next = noteTabs(before, open);
     if (next !== before) commitGain(next, before);
@@ -647,7 +653,7 @@ function onPomodoroFinished(phase: PomodoroPhase, next: PomodoroState): void {
         ? t('Pomodoro geschafft! Zeit für {minutes} Minuten Pause. (=^･ω･^=)', { minutes })
         : t('Pomodoro beendet. {minutes} Minuten Pause.', { minutes }),
     );
-    if (settings.nyuGimmicks && motionOk() && !zenShowing() && !document.hidden) {
+    if (nyuOn(settings, 'nyuGimmicks') && motionOk() && !zenShowing() && !document.hidden) {
       playCameo('tomato', { hat: currentHat() });
     }
     return;
@@ -679,12 +685,12 @@ const OCCASION_CAMEOS: Partial<Record<Occasion, CameoName>> = {
 
 function cameosAllowed(): boolean {
   const settings = getSettings();
-  return settings.nyuGimmicks && motionOk();
+  return nyuOn(settings, 'nyuGimmicks') && motionOk();
 }
 
 /** What to play when the slow clock comes round: an occasion's scene now and then, otherwise a peek. */
 function pickCameo(now: Date): { name: CameoName; edge?: 'bottom' | 'right' } {
-  if (getSettings().nyuOccasions && Math.random() < 0.5) {
+  if (nyuOn(getSettings(), 'nyuOccasions') && Math.random() < 0.5) {
     for (const occasion of occasionsOn(now)) {
       const name = OCCASION_CAMEOS[occasion];
       if (name) return { name };
@@ -717,7 +723,7 @@ function cameoTick(): void {
 /** Once a day per occasion, a little after start-up: the birthday cake, the bat in October. */
 function greetOccasion(): void {
   const settings = getSettings();
-  if (!cameosAllowed() || !settings.nyuOccasions || !quietMoment()) return;
+  if (!cameosAllowed() || !nyuOn(settings, 'nyuOccasions') || !quietMoment()) return;
   const now = new Date();
   const today = localDay(now);
   const progress = getProgress();
@@ -763,7 +769,7 @@ function scheduleTip(wait: number): void {
 
 function tipTick(): void {
   const settings = getSettings();
-  if (!settings.nyuTips || !settings.nyuCompanion || !playful())
+  if (!nyuOn(settings, 'nyuTips') || !nyuOn(settings, 'nyuCompanion') || !playful())
     return scheduleTip(minutes(25, 45));
   const now = Date.now();
   // Between two thoughts: not mid-sentence, and not to an empty room either.
