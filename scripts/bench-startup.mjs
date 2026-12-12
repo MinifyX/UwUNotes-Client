@@ -89,7 +89,11 @@ try {
     results.push(await once());
   }
 } finally {
-  rmSync(work, { recursive: true, force: true });
+  // WebView2's helper processes can outlive the editor for a moment and still
+  // hold the folder; a leftover in the temp folder is not worth failing over.
+  try {
+    rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {}
 }
 
 const median = (values) => {
