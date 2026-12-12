@@ -12,7 +12,7 @@ use std::time::Duration;
 
 use gpui_kit::component::input::{EditorState, InputEvent};
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _};
+use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _, GlobalState};
 use uwu_gpui::{nyu, Button, NyuCheer, NyuEmpty, NyuScene, ButtonSize, Icon, StatusBar, TabItem, Tabs, UwuTheme, UwuThemeExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -643,7 +643,13 @@ impl Notes {
     }
 
     fn rebuild_menus(&mut self, cx: &mut Context<Self>) {
-        cx.set_menus(crate::menus::build(AppSettings::get(cx), &self.recent));
+        let build = |cx: &App| crate::menus::build(AppSettings::get(cx), &self.recent);
+        // The in-window bar (Windows, Linux) draws from the kit's own copy, not
+        // from `set_menus`: without this it stays empty. `Menu` is not `Clone`.
+        let owned = build(cx).into_iter().map(Menu::owned).collect();
+        GlobalState::global_mut(cx).set_app_menus(owned);
+        let menus = build(cx);
+        cx.set_menus(menus);
         self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
     }
 
@@ -683,6 +689,7 @@ impl Notes {
         let tabs = self.docs.iter().map(|doc| TabItem::new(doc.name.clone()).dirty(doc.dirty));
         h_flex()
             .w_full()
+            .flex_none()
             .items_center()
             .child(
                 div().flex_1().min_w_0().child(
