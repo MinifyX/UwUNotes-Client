@@ -128,7 +128,14 @@ fn statuses(folder: &Path) -> Option<GitStatuses> {
 /// program as them, every eight seconds, with the console hidden. What no flag
 /// can switch off is checked in [`repository_is_inert`] instead.
 fn git(folder: &Path, arguments: &[&str]) -> Option<Vec<u8>> {
-    let program = git_program()?;
+    let output = git_command(git_program()?, folder, arguments)
+        .output()
+        .ok()?;
+    output.status.success().then_some(output.stdout)
+}
+
+/// The command [`git`] runs, with every safety option in front, not started.
+fn git_command(program: &Path, folder: &Path, arguments: &[&str]) -> Command {
     let mut command = Command::new(program);
     command
         // `-C` rather than `current_dir`, so a folder that has been deleted
@@ -149,9 +156,7 @@ fn git(folder: &Path, arguments: &[&str]) -> Option<Vec<u8>> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null());
     hide_console(&mut command);
-
-    let output = command.output().ok()?;
-    output.status.success().then_some(output.stdout)
+    command
 }
 
 /// `core.hooksPath` pointed at a place that can never hold a hook: the git
@@ -577,6 +582,108 @@ fn line_range(text: &str) -> Option<(u32, u32)> {
     }
 }
 
+/// Why "compare with the last commit" has nothing to compare with. Sent to the
+/// page as a kebab-case string, which turns it into a sentence.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum HeadError {
+    /// No git on the PATH, or the Mac App Store build, which runs none.
+    NoGit,
+    NoRepository,
+    /// The repository names programs in its config; see [`repository_is_inert`].
+    Unsafe,
+    /// Untracked, new since the last commit, or a repository without commits.
+    NotCommitted,
+    TooLarge,
+    Timeout,
+    Failed,
+}
+
+/// The ceiling for a committed file. Below the editor's own `MAX_FILE_BYTES`
+/// on purpose: this one travels as a JSON string and is then diffed whole.
+const HEAD_TEXT_LIMIT: usize = 16 * 1024 * 1024;
+/// A local `cat-file` answers in milliseconds; a repository on a share that has
+/// gone away should not hold the command forever.
+const HEAD_TEXT_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// The file as it was in the last commit, decoded with the encoding the
+/// editor uses for it — for "compare with the last git state".
+#[tauri::command]
+pub(crate) async fn git_head_text(path: String, encoding: String) -> Result<String, HeadError> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let bytes = head_bytes(Path::new(&path), HEAD_TEXT_LIMIT, HEAD_TEXT_TIMEOUT)?;
+        let encoding = uwunotes_fs::by_label(&encoding)
+            .unwrap_or_else(|| uwunotes_fs::detect(&bytes).encoding);
+        let bom = uwunotes_fs::encoding::bom_encoding(&bytes).is_some();
+        Ok(uwunotes_fs::decode(&bytes, encoding, bom).0)
+    })
+    .await
+    .map_err(|_| HeadError::Failed)?
+}
+
+fn head_bytes(file: &Path, limit: usize, timeout: Duration) -> Result<Vec<u8>, HeadError> {
+    let program = git_program().ok_or(HeadError::NoGit)?;
+    let folder = file.parent().ok_or(HeadError::NoRepository)?;
+    let name = file
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or(HeadError::Failed)?;
+    if git(folder, &["rev-parse", "--git-dir"]).is_none() {
+        return Err(HeadError::NoRepository);
+    }
+    if !repository_is_inert(folder) {
+        return Err(HeadError::Unsafe);
+    }
+    // `cat-file blob` and not `show`: it prints the stored bytes and runs no
+    // filter or textconv. `HEAD:./name` is relative to `-C`, so the path is
+    // one argument git parses itself and never a pattern or an option.
+    let spec = format!("HEAD:./{name}");
+    run_bounded(
+        git_command(program, folder, &["cat-file", "blob", &spec]),
+        limit,
+        timeout,
+    )
+}
+
+/// Runs `command` and returns its stdout, but gives up past `limit` bytes or
+/// after `timeout`, killing the process either way. A non-zero exit is
+/// [`HeadError::NotCommitted`], the only way `cat-file` fails once the
+/// repository has been found.
+fn run_bounded(
+    mut command: Command,
+    limit: usize,
+    timeout: Duration,
+) -> Result<Vec<u8>, HeadError> {
+    use std::io::Read as _;
+
+    let mut child = command.spawn().map_err(|_| HeadError::Failed)?;
+    let mut stdout = child.stdout.take().ok_or(HeadError::Failed)?;
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let read = (&mut stdout).take(limit as u64 + 1).read_to_end(&mut bytes);
+        let _ = sender.send(read.map(|_| bytes));
+    });
+
+    let outcome = match receiver.recv_timeout(timeout) {
+        Ok(Ok(bytes)) if bytes.len() <= limit => Ok(bytes),
+        Ok(Ok(_)) => Err(HeadError::TooLarge),
+        Ok(Err(_)) => Err(HeadError::Failed),
+        Err(_) => Err(HeadError::Timeout),
+    };
+    let Ok(bytes) = outcome else {
+        // Killing one that already exited is a harmless error; the wait reaps it.
+        let _ = child.kill();
+        let _ = child.wait();
+        return outcome;
+    };
+    match child.wait() {
+        Ok(status) if status.success() => Ok(bytes),
+        Ok(_) => Err(HeadError::NotCommitted),
+        Err(_) => Err(HeadError::Failed),
+    }
+}
+
 /// Absolute, and with the separators this platform uses. Deliberately not
 /// `canonicalize`: that resolves symlinks and, on Windows, hands back the
 /// `\\?\` form nobody wants to read.
@@ -855,6 +962,56 @@ mod tests {
         let Some(own) = own else { return };
         let beside = found.parent().and_then(|folder| folder.canonicalize().ok());
         assert_ne!(beside.as_ref(), Some(&own), "{found:?}");
+    }
+
+    /// "Compare with the last commit": the committed bytes, not the edit on
+    /// disk, and a reason for every case that has none. Skipped without git.
+    #[test]
+    fn the_last_commit_of_a_file_is_read_with_limits() {
+        use super::{head_bytes, HeadError};
+        if git_program().is_none() {
+            return;
+        }
+        let root = std::env::temp_dir().join(format!("uwunotes-git-head-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let folder = root.join("repo");
+        std::fs::create_dir_all(&folder).unwrap();
+        let long = Duration::from_secs(10);
+
+        let outside = root.join("loose.txt");
+        std::fs::write(&outside, "uwu\n").unwrap();
+        // The temp folder itself must not sit inside some repository.
+        if super::git(&root, &["rev-parse", "--git-dir"]).is_none() {
+            assert_eq!(
+                head_bytes(&outside, 1024, long),
+                Err(HeadError::NoRepository)
+            );
+        }
+
+        assert!(super::git(&folder, &["init", "-q"]).is_some());
+        let file = folder.join("notes [1].txt");
+        std::fs::write(&file, "committed\n").unwrap();
+        assert_eq!(head_bytes(&file, 1024, long), Err(HeadError::NotCommitted));
+
+        assert!(super::git(&folder, &["add", "--", "notes [1].txt"]).is_some());
+        assert!(super::git(
+            &folder,
+            &[
+                "-c",
+                "user.name=uwu",
+                "-c",
+                "user.email=uwu@example.com",
+                "commit",
+                "-qm",
+                "first"
+            ]
+        )
+        .is_some());
+        std::fs::write(&file, "edited\n").unwrap();
+        assert_eq!(head_bytes(&file, 1024, long).unwrap(), b"committed\n");
+        assert_eq!(head_bytes(&file, 4, long), Err(HeadError::TooLarge));
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
