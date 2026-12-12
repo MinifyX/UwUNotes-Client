@@ -155,6 +155,12 @@ impl EditorPane {
                 .language(language)
                 .default_value(text)
         });
+        Self::from_state(state)
+    }
+
+    /// For an editor the app has configured itself (wrap, line numbers from
+    /// its settings) and subscribes to.
+    pub fn from_state(state: Entity<EditorState>) -> Self {
         Self { state, block: None }
     }
 
