@@ -21,6 +21,7 @@
 pub mod encoding;
 pub mod error;
 pub mod hash;
+pub mod large;
 pub mod listing;
 pub mod read;
 pub mod search;
@@ -34,6 +35,7 @@ pub use encoding::{
 };
 pub use error::{FsError, FsResult};
 pub use hash::{hash_file, hash_text, HashAlgorithm};
+pub use large::{LargeFile, LargeHit, LargeInfo, LargeLine, LargeQuery};
 pub use listing::{
     create_dir, create_file, join_path, list_dir, path_info, rename_path, DirEntry, DirEntryKind,
     PathInfo,
