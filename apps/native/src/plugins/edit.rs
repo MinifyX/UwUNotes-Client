@@ -45,7 +45,7 @@ pub fn put_text(editor: &Entity<EditorState>, old: &str, new: &str, select: Opti
 /// Runs `change` over the selection, or over everything when nothing is
 /// selected. `Err` is a sentence for the status line; nothing changes then.
 fn transform(notes: &mut Notes, window: &mut Window, cx: &mut Context<Notes>, change: impl FnOnce(&str) -> Result<String, String>) {
-    let Some(editor) = notes.active_editor() else { return };
+    let Some(editor) = notes.active_editor(cx) else { return };
     let (text, selections) = read(&editor, cx);
     let selection = selections[0].clone();
     let whole = selection.is_empty();
@@ -62,7 +62,7 @@ fn transform(notes: &mut Notes, window: &mut Window, cx: &mut Context<Notes>, ch
 
 /// Like [`transform`] but only reports.
 fn inspect(notes: &mut Notes, cx: &mut Context<Notes>, check: impl FnOnce(&str) -> String) {
-    let Some(editor) = notes.active_editor() else { return };
+    let Some(editor) = notes.active_editor(cx) else { return };
     let (text, selections) = read(&editor, cx);
     let range = if selections[0].is_empty() { 0..text.len() } else { selections[0].clone() };
     let message = check(&text[range]);
@@ -139,7 +139,7 @@ pub fn html_decode(notes: &mut Notes, _: &HtmlDecode, window: &mut Window, cx: &
 // ---- Spalten-Werkzeuge ------------------------------------------------------
 
 pub fn align(notes: &mut Notes, action: &AlignColumns, window: &mut Window, cx: &mut Context<Notes>) {
-    let Some(editor) = notes.active_editor() else { return };
+    let Some(editor) = notes.active_editor(cx) else { return };
     let (text, selections) = read(&editor, cx);
     let span = if selections[0].is_empty() && selections.len() == 1 {
         0..text.len()
@@ -156,7 +156,7 @@ pub fn align(notes: &mut Notes, action: &AlignColumns, window: &mut Window, cx: 
 }
 
 fn sort_block(notes: &mut Notes, numeric: bool, descending: bool, window: &mut Window, cx: &mut Context<Notes>) {
-    let Some(editor) = notes.active_editor() else { return };
+    let Some(editor) = notes.active_editor(cx) else { return };
     let (text, selections) = read(&editor, cx);
     let Some((span, keys)) = block_rows(&text, &selections) else {
         notes.set_status("Bitte zuerst eine Blockauswahl über die Spalte ziehen (Alt + Ziehen) oder mehrere Zeilen markieren.", cx);
@@ -182,7 +182,7 @@ pub fn sort_numbers_descending(n: &mut Notes, _: &SortBlockNumbersDescending, w:
 }
 
 pub fn sum(notes: &mut Notes, _: &SumSelection, _: &mut Window, cx: &mut Context<Notes>) {
-    let Some(editor) = notes.active_editor() else { return };
+    let Some(editor) = notes.active_editor(cx) else { return };
     let (text, selections) = read(&editor, cx);
     let texts: Vec<&str> = selections.iter().map(|s| &text[s.clone()]).collect();
     let message = match columns::totals(texts) {
@@ -219,7 +219,7 @@ pub struct PromptBar {
 }
 
 pub fn insert_sequence(notes: &mut Notes, _: &InsertSequence, window: &mut Window, cx: &mut Context<Notes>) {
-    let Some(editor) = notes.active_editor() else { return };
+    let Some(editor) = notes.active_editor(cx) else { return };
     let (text, selections) = read(&editor, cx);
     if block_insert_points(&text, &selections).len() < 2 {
         notes.set_status("Für eine Zahlenreihe mehrere Zeilen markieren oder eine Blockauswahl ziehen.", cx);
@@ -245,7 +245,7 @@ fn confirm_sequence(notes: &mut Notes, answer: &str, window: &mut Window, cx: &m
         return;
     };
     notes.plugins.prompt = None;
-    let Some(editor) = notes.active_editor() else { return };
+    let Some(editor) = notes.active_editor(cx) else { return };
     let (text, selections) = read(&editor, cx);
     let points = block_insert_points(&text, &selections);
     let numbers = columns::sequence(sequence.start, sequence.step, sequence.width, points.len());
@@ -257,7 +257,7 @@ fn confirm_sequence(notes: &mut Notes, answer: &str, window: &mut Window, cx: &m
 
 pub fn close_prompt(notes: &mut Notes, window: &mut Window, cx: &mut Context<Notes>) {
     notes.plugins.prompt = None;
-    if let Some(editor) = notes.active_editor() {
+    if let Some(editor) = notes.active_editor(cx) {
         editor.update(cx, |state, cx| state.focus(window, cx));
     }
     cx.notify();

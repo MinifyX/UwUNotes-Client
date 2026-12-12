@@ -121,7 +121,7 @@ pub fn open(notes: &mut Notes, _: &OpenHexView, _: &mut Window, cx: &mut Context
     let name = notes.active_doc_id().and_then(|id| notes.doc_name(&id)).unwrap_or_default();
     let text = match &path {
         Some(_) => None,
-        None => notes.active_editor().map(|e| e.read(cx).value().to_string()),
+        None => notes.active_editor(cx).map(|e| e.read(cx).value().to_string()),
     };
     let view = move |cx: &mut App| -> HexView {
         match path {

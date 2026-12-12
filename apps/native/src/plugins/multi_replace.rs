@@ -91,7 +91,7 @@ impl MultiReplace {
             return;
         }
         let Some(notes) = self.notes.upgrade() else { return };
-        let Some(editor) = notes.read(cx).active_editor() else { return };
+        let Some(editor) = notes.read(cx).active_editor(cx) else { return };
         let (text, selection) = {
             let state = editor.read(cx);
             (state.value().to_string(), state.selected_range())

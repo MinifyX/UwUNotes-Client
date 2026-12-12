@@ -73,7 +73,7 @@ impl RunPanel {
         let (file, selection) = {
             let notes = notes.read(cx);
             let file = notes.active_file().map(|f| f.path.clone());
-            let selection = notes.active_editor().map(|e| e.read(cx).selected_value().to_string()).unwrap_or_default();
+            let selection = notes.active_editor(cx).map(|e| e.read(cx).selected_value().to_string()).unwrap_or_default();
             (file, selection)
         };
         let shell = Self::shell(cx);

@@ -10,18 +10,19 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui_kit::component::input::{Editor, EditorState, InputEvent};
+use gpui_kit::component::input::{EditorState, InputEvent};
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{v_flex, ActiveTheme as _};
-use uwu_gpui::{Button, ButtonSize, Icon, StatusBar, UwuTheme, UwuThemeExt as _};
+use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _, GlobalState};
+use uwu_gpui::{nyu, Button, NyuCheer, NyuEmpty, NyuScene, ButtonSize, Icon, StatusBar, TabItem, Tabs, UwuTheme, UwuThemeExt as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
-use uwunotes_fs::{read_file, write_file};
+use uwunotes_editor::view::{EditorPane, LargeView};
+use uwunotes_fs::{read_file, write_file, LargeFile};
 use uwunotes_session::{SessionStore, TrashNote};
 
 use crate::menus::*;
 use crate::session::{self, DocSnapshot, OnDisk, Restored};
-use crate::settings::{AppSettings, Appearance, NyuMoment};
+use crate::settings::{AppSettings, Appearance};
 
 /// How long after the last keystroke the draft and the session are written.
 const PERSIST_DELAY: Duration = Duration::from_millis(700);
@@ -30,7 +31,10 @@ enum Body {
     /// Restored but never shown: no editor yet, which keeps a start with
     /// dozens of notes as fast as a start with one.
     Parked(String),
-    Live(Entity<EditorState>, Subscription),
+    Live(Entity<EditorPane>, Subscription),
+    /// Too big for the editor: shown read-only a screen at a time. Never
+    /// dirty, so it is never saved, parked as a draft or trashed.
+    Large(Entity<LargeView>),
 }
 
 struct Doc {
@@ -47,7 +51,8 @@ impl Doc {
     fn text(&self, cx: &App) -> String {
         match &self.body {
             Body::Parked(text) => text.clone(),
-            Body::Live(editor, _) => editor.read(cx).value().to_string(),
+            Body::Live(pane, _) => pane.read(cx).state.read(cx).value().to_string(),
+            Body::Large(_) => String::new(),
         }
     }
 
@@ -74,6 +79,10 @@ pub struct Notes {
     title: String,
     persist_task: Option<Task<()>>,
     settings_window: Option<AnyWindowHandle>,
+    /// Keeps the active tab in view in a long row of notes.
+    tab_scroll: ScrollHandle,
+    /// Saves so far: each one gets its own short Nyu cheer.
+    saves: usize,
     probe: Option<(PathBuf, f64)>,
     /// The Plugins menu's panels, windows and dictionaries; empty until used.
     pub(crate) plugins: crate::plugins::PluginState,
@@ -113,6 +122,8 @@ impl Notes {
             title: String::new(),
             persist_task: None,
             settings_window: None,
+            saves: 0,
+            tab_scroll: ScrollHandle::new(),
             probe,
             plugins: Default::default(),
             window_handle: window.window_handle(),
@@ -171,14 +182,26 @@ impl Notes {
     // ---- tabs -------------------------------------------------------------
 
     fn make_live(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let large = self
+            .docs
+            .get(ix)
+            .filter(|d| !d.dirty && matches!(d.body, Body::Parked(_)))
+            .and_then(|d| d.file.as_ref())
+            .map(|f| f.path.clone())
+            .filter(|p| session::is_large_file(p));
+        if let Some(path) = large {
+            match LargeFile::open(&path) {
+                Ok(file) => self.docs[ix].body = Body::Large(cx.new(|cx| LargeView::new(file, cx))),
+                Err(error) => self.status = format!("Öffnen fehlgeschlagen: {error}").into(),
+            }
+            return;
+        }
         let Some(doc) = self.docs.get_mut(ix) else { return };
         let Body::Parked(text) = &mut doc.body else { return };
         let text = std::mem::take(text);
-        let language = doc
-            .file
-            .as_ref()
-            .and_then(|f| f.path.extension())
-            .map_or_else(|| "text".to_owned(), |e| e.to_string_lossy().to_lowercase());
+        // shortcut: Cisco configs are recognised by extension only; content
+        // detection comes with uwunotes-text (PR #88).
+        let language = uwunotes_editor::language_for(doc.file.as_ref().map(|f| f.path.as_path()), false);
         let settings = AppSettings::get(cx).clone();
         let editor = cx.new(|cx| {
             EditorState::new(window, cx)
@@ -188,13 +211,14 @@ impl Notes {
                 .language(language)
                 .default_value(text)
         });
+        let pane = cx.new(|_| EditorPane::from_state(editor.clone()));
         let id = doc.id.clone();
         let subscription = cx.subscribe_in(&editor, window, move |this, _, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
                 this.changed(&id, cx);
             }
         });
-        doc.body = Body::Live(editor, subscription);
+        doc.body = Body::Live(pane, subscription);
         crate::plugins::spell::apply(self, cx);
     }
 
@@ -203,9 +227,18 @@ impl Notes {
             return;
         }
         self.active = ix.min(self.docs.len() - 1);
+        self.tab_scroll.scroll_to_item(self.active);
         self.make_live(self.active, window, cx);
-        if let Body::Live(editor, _) = &self.docs[self.active].body {
-            editor.update(cx, |editor, cx| editor.focus(window, cx));
+        match &self.docs[self.active].body {
+            Body::Live(pane, _) => {
+                let editor = pane.read(cx).state.clone();
+                editor.update(cx, |editor, cx| editor.focus(window, cx));
+            }
+            Body::Large(view) => {
+                let handle = view.focus_handle(cx);
+                window.focus(&handle, cx);
+            }
+            Body::Parked(_) => {}
         }
         self.status = SharedString::default();
         cx.notify();
@@ -240,6 +273,14 @@ impl Notes {
     pub fn open_path(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(ix) = self.docs.iter().position(|d| d.file.as_ref().is_some_and(|f| f.path == path)) {
             self.activate(ix, window, cx);
+            return;
+        }
+        if session::is_large_file(&path) {
+            session::remember(&mut self.recent, &path);
+            self.rebuild_menus(cx);
+            let file = OnDisk { path: path.clone(), encoding: "UTF-8".into(), bom: false, eol: Default::default(), stamp: None };
+            let doc = Doc { id: session::new_id(), name: session::file_name(&path), body: Body::Parked(String::new()), file: Some(file), dirty: false, draft_stale: false };
+            self.push_doc(doc, window, cx);
             return;
         }
         match read_file(&path, None) {
@@ -298,6 +339,15 @@ impl Notes {
 
     fn reload(&mut self, _: &Reload, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.docs[self.active].file.as_ref().map(|f| f.path.clone()) else { return };
+        if session::is_large_file(&path) {
+            // The large-file view reads the file anew when it is built.
+            let doc = &mut self.docs[self.active];
+            doc.body = Body::Parked(String::new());
+            doc.dirty = false;
+            doc.draft_stale = false;
+            self.activate(self.active, window, cx);
+            return;
+        }
         match read_file(&path, None) {
             Ok(loaded) => {
                 let doc = &mut self.docs[self.active];
@@ -321,6 +371,11 @@ impl Notes {
 
     /// Writes tab `ix` to its file. `false` when it has none or writing failed.
     fn save_doc(&mut self, ix: usize, cx: &mut Context<Self>) -> bool {
+        if matches!(self.docs[ix].body, Body::Large(_)) {
+            self.status = "Große Dateien werden nur gelesen, nicht gespeichert.".into();
+            cx.notify();
+            return false;
+        }
         let text = self.docs[ix].text(cx);
         let doc = &mut self.docs[ix];
         let Some(file) = doc.file.as_mut() else { return false };
@@ -334,11 +389,8 @@ impl Notes {
                     store.drop_draft(&doc.id).ok();
                 }
                 session::remember(&mut self.recent, &path);
-                self.status = if AppSettings::get(cx).nyu.allows(NyuMoment::Saved) {
-                    format!("Gespeichert · {}  ฅ^•ﻌ•^ฅ", path.display()).into()
-                } else {
-                    format!("Gespeichert · {}", path.display()).into()
-                };
+                self.status = format!("Gespeichert · {}", path.display()).into();
+                self.saves += 1;
                 self.rebuild_menus(cx);
                 self.schedule_persist(cx);
                 cx.notify();
@@ -583,21 +635,28 @@ impl Notes {
     fn apply_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let settings = AppSettings::get(cx).clone();
         for doc in &self.docs {
-            if let Body::Live(editor, _) = &doc.body {
-                editor.update(cx, |editor, cx| {
+            if let Body::Live(pane, _) = &doc.body {
+                pane.read(cx).state.clone().update(cx, |editor, cx| {
                     editor.set_soft_wrap(settings.soft_wrap, window, cx);
                     editor.set_line_number(settings.line_numbers, window, cx);
                 });
             }
         }
         apply_appearance(window, cx);
+        nyu::set_mode(settings.nyu.to_uwu(), cx);
         crate::plugins::spell::apply(self, cx);
         self.rebuild_menus(cx);
         cx.notify();
     }
 
     fn rebuild_menus(&mut self, cx: &mut Context<Self>) {
-        cx.set_menus(crate::menus::build(AppSettings::get(cx), &self.recent));
+        let build = |cx: &App| crate::menus::build(AppSettings::get(cx), &self.recent);
+        // The in-window bar (Windows, Linux) draws from the kit's own copy, not
+        // from `set_menus`: without this it stays empty. `Menu` is not `Clone`.
+        let owned = build(cx).into_iter().map(Menu::owned).collect();
+        GlobalState::global_mut(cx).set_app_menus(owned);
+        let menus = build(cx);
+        cx.set_menus(menus);
         self.menu_bar.update(cx, |bar, cx| bar.reload(cx));
     }
 
@@ -634,27 +693,22 @@ impl Notes {
     }
 
     fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let this = cx.entity().downgrade();
-        let tabs = self.docs.iter().enumerate().map(|(ix, doc)| {
-            let label = if doc.dirty { format!("● {}", doc.name) } else { doc.name.clone() };
-            let this = this.clone();
-            Tab::new().label(label).suffix(
-                Button::new(("close", ix))
-                    .ghost()
-                    .size(ButtonSize::Small)
-                    .icon(Icon::Close)
-                    .tooltip("Schließen")
-                    .on_click(move |_, window, cx| {
-                        cx.stop_propagation();
-                        this.update(cx, |this, cx| this.close(ix, window, cx)).ok();
-                    }),
+        let tabs = self.docs.iter().map(|doc| TabItem::new(doc.name.clone()).dirty(doc.dirty));
+        h_flex()
+            .w_full()
+            .flex_none()
+            .items_center()
+            .child(
+                div().flex_1().min_w_0().child(
+                    Tabs::new("tabs")
+                        .children_tabs(tabs)
+                        .selected(self.active)
+                        .track_scroll(&self.tab_scroll)
+                        .on_select(cx.listener(|this, ix: &usize, window, cx| this.activate(*ix, window, cx)))
+                        .on_close(cx.listener(|this, ix: &usize, window, cx| this.close(*ix, window, cx))),
+                ),
             )
-        });
-        TabBar::new("tabs")
-            .selected_index(self.active)
-            .on_click(cx.listener(|this, ix: &usize, window, cx| this.activate(*ix, window, cx)))
-            .children(tabs)
-            .suffix(
+            .child(
                 Button::new("new-note")
                     .ghost()
                     .size(ButtonSize::Small)
@@ -699,11 +753,15 @@ pub fn apply_appearance(window: &mut Window, cx: &mut App) {
 
 /// What the plugins may see of the window (`plugins/`).
 impl Notes {
-    pub(crate) fn active_editor(&self) -> Option<Entity<EditorState>> {
-        match &self.docs.get(self.active)?.body {
-            Body::Live(editor, _) => Some(editor.clone()),
-            Body::Parked(_) => None,
+    fn editor_in(doc: &Doc, cx: &App) -> Option<Entity<EditorState>> {
+        match &doc.body {
+            Body::Live(pane, _) => Some(pane.read(cx).state.clone()),
+            Body::Parked(_) | Body::Large(_) => None,
         }
+    }
+
+    pub(crate) fn active_editor(&self, cx: &App) -> Option<Entity<EditorState>> {
+        Self::editor_in(self.docs.get(self.active)?, cx)
     }
 
     pub(crate) fn active_doc_id(&self) -> Option<String> {
@@ -718,21 +776,15 @@ impl Notes {
         self.docs.iter().find(|d| d.id == id).map(|d| d.name.clone())
     }
 
-    pub(crate) fn editor_of(&self, id: &str) -> Option<Entity<EditorState>> {
-        match &self.docs.iter().find(|d| d.id == id)?.body {
-            Body::Live(editor, _) => Some(editor.clone()),
-            Body::Parked(_) => None,
-        }
+    pub(crate) fn editor_of(&self, id: &str, cx: &App) -> Option<Entity<EditorState>> {
+        Self::editor_in(self.docs.iter().find(|d| d.id == id)?, cx)
     }
 
     /// Every tab that has an editor: id, editor, file.
-    pub(crate) fn live_editors(&self) -> Vec<(String, Entity<EditorState>, Option<PathBuf>)> {
+    pub(crate) fn live_editors(&self, cx: &App) -> Vec<(String, Entity<EditorState>, Option<PathBuf>)> {
         self.docs
             .iter()
-            .filter_map(|d| match &d.body {
-                Body::Live(editor, _) => Some((d.id.clone(), editor.clone(), d.file.as_ref().map(|f| f.path.clone()))),
-                Body::Parked(_) => None,
-            })
+            .filter_map(|d| Some((d.id.clone(), Self::editor_in(d, cx)?, d.file.as_ref().map(|f| f.path.clone()))))
             .collect()
     }
 
@@ -755,8 +807,12 @@ impl Render for Notes {
             window.set_window_title(&title);
             self.title = title;
         }
-        let editor = match &doc.body {
-            Body::Live(editor, _) => Some(editor.clone()),
+        // Nyu sleeps on an empty note, in the corner, never over the text.
+        // An untitled note nobody has typed in yet is empty by definition.
+        let empty = doc.file.is_none() && !doc.dirty;
+        let body: Option<AnyView> = match &doc.body {
+            Body::Live(pane, _) => Some(pane.clone().into()),
+            Body::Large(view) => Some(view.clone().into()),
             Body::Parked(_) => None,
         };
         let theme = cx.theme();
@@ -786,8 +842,27 @@ impl Render for Notes {
         crate::plugins::register(root, cx)
             .child(self.menu_bar.clone())
             .child(self.render_tabs(cx))
-            .child(div().flex_1().min_h_0().children(editor.map(|editor| Editor::new(&editor).h_full().bordered(false))))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .children(body)
+                    .when(empty, |area| {
+                        area.child(
+                            div()
+                                .absolute()
+                                .bottom_4()
+                                .right_4()
+                                .child(NyuEmpty::new(NyuScene::EmptyTab, "Leere Notiz").text("Einfach lostippen, gespeichert wird von selbst.")),
+                        )
+                    }),
+            )
             .children(panels)
-            .child(StatusBar::new().start(status))
+            .child(
+                StatusBar::new()
+                    .start(status)
+                    .end(div().when(self.saves > 0, |end| end.child(NyuCheer::new(("saved", self.saves))))),
+            )
     }
 }

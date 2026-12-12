@@ -119,7 +119,7 @@ pub fn apply(notes: &mut Notes, cx: &mut Context<Notes>) {
         start_loading(language, cx, &mut notes.plugins.spell);
     }
     let learned = Rc::new(RefCell::new(settings.learned_words.iter().cloned().collect::<HashSet<_>>()));
-    for (id, editor, path) in notes.live_editors() {
+    for (id, editor, path) in notes.live_editors(cx) {
         let wanted = enabled && is_prose(path.as_deref()) && !notes.plugins.spell.off_in.contains(&id);
         let state = &mut notes.plugins.spell;
         match (&dictionary, wanted) {

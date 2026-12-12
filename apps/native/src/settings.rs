@@ -8,8 +8,9 @@ use serde::{Deserialize, Serialize};
 
 const FILE: &str = "settings.json";
 
-/// How present Nyu is. `Quiet` is the default: Nyu only reacts in calm moments
-/// (a save, an empty window, a long search) and never talks or gets in the way.
+/// How present Nyu is. `Quiet` is the default: only calm moments (an empty
+/// note), still and never in the way. Stored here because uwu-gpui leaves
+/// storing it to the app.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum NyuMode {
@@ -19,23 +20,13 @@ pub enum NyuMode {
     Off,
 }
 
-/// The moments Nyu may show up in. The painted Nyu comes with uwu-gpui; until
-/// then this is the rule every Nyu appearance has to ask.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum NyuMoment {
-    Saved,
-    EmptyWindow,
-    LongSearch,
-    Tip,
-    Greeting,
-}
-
 impl NyuMode {
-    pub fn allows(self, moment: NyuMoment) -> bool {
+    /// The suite's Nyu decides what each mode shows (uwu-gpui `nyu`).
+    pub fn to_uwu(self) -> uwu_gpui::NyuMode {
         match self {
-            Self::Normal => true,
-            Self::Quiet => matches!(moment, NyuMoment::Saved | NyuMoment::EmptyWindow | NyuMoment::LongSearch),
-            Self::Off => false,
+            Self::Normal => uwu_gpui::NyuMode::Normal,
+            Self::Quiet => uwu_gpui::NyuMode::Ruhig,
+            Self::Off => uwu_gpui::NyuMode::Aus,
         }
     }
 
@@ -127,12 +118,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn quiet_nyu_keeps_to_the_calm_moments() {
-        assert!(NyuMode::Quiet.allows(NyuMoment::Saved));
-        assert!(!NyuMode::Quiet.allows(NyuMoment::Tip));
-        assert!(!NyuMode::Off.allows(NyuMoment::Saved));
-        assert!(NyuMode::Normal.allows(NyuMoment::Greeting));
+    fn nyu_is_quiet_unless_asked_otherwise() {
         assert_eq!(Settings::default().nyu, NyuMode::Quiet);
+        assert_eq!(NyuMode::Quiet.to_uwu(), uwu_gpui::NyuMode::Ruhig);
     }
 
     #[test]

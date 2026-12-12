@@ -91,7 +91,7 @@ fn show(notes: &mut Notes, against: Against, other: String, _window: &mut Window
 /// Takes the diff again, against the text the panel was opened with.
 pub fn refresh(notes: &mut Notes, cx: &mut Context<Notes>) {
     let Some(panel) = notes.plugins.compare.as_ref() else { return };
-    let Some(editor) = notes.editor_of(&panel.doc_id) else {
+    let Some(editor) = notes.editor_of(&panel.doc_id, cx) else {
         notes.plugins.compare = None;
         cx.notify();
         return;
