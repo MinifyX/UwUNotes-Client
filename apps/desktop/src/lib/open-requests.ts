@@ -16,13 +16,18 @@ import { listen } from '@tauri-apps/api/event';
 import { takeOpenedPaths } from './api';
 import { openPaths } from './files';
 import { restoreSession } from './session';
+import { markStartup } from './startup-probe';
 
 const EVENT = 'open-paths';
 
 async function collect(): Promise<void> {
-  await restoreSession().catch(() => undefined);
-  const paths = await takeOpenedPaths().catch((): string[] => []);
+  // Side by side: both are a round trip to the host, and neither needs the other.
+  const [, paths] = await Promise.all([
+    restoreSession().catch(() => undefined),
+    takeOpenedPaths().catch((): string[] => []),
+  ]);
   if (paths.length > 0) await openPaths(paths);
+  markStartup('opened');
 }
 
 /** Called once from `App.tsx`; returns the teardown. */

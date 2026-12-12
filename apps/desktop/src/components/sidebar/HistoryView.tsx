@@ -11,7 +11,15 @@
  * version is written or deleted (`useHistoryRevision`), never while typing.
  */
 
-import { useEffect, useRef, useState, useSyncExternalStore, type MouseEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type MouseEvent,
+} from 'react';
 import type { HistoryVersion } from '../../lib/api';
 import { documentsVersion, getMeta, subscribeDocuments } from '../../lib/documents';
 import {
@@ -36,8 +44,10 @@ import { useSettings } from '../../lib/settings';
 import { useWorkspace } from '../../lib/workspace';
 import { ContextMenu, type ContextMenuItem } from '../ContextMenu';
 import { Icon, ICONS } from '@uwusuite/design';
-import { HistoryDiff } from './HistoryDiff';
 import '../../styles/history.css';
+
+// With the diff engine inside it: loaded when a version is first compared.
+const HistoryDiff = lazy(() => import('./HistoryDiff').then((m) => ({ default: m.HistoryDiff })));
 
 /** Relative times drift; this is how often they are worked out again. */
 const CLOCK_MS = 30_000;
@@ -235,7 +245,11 @@ export function HistoryView() {
           onClose={() => setMenu(null)}
         />
       )}
-      {diff && diff.docId === docId && <HistoryDiff target={diff} versions={versions ?? []} />}
+      {diff && diff.docId === docId && (
+        <Suspense fallback={null}>
+          <HistoryDiff target={diff} versions={versions ?? []} />
+        </Suspense>
+      )}
     </div>
   );
 }

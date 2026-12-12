@@ -440,6 +440,11 @@ export function SearchPanel() {
           <NyuScene name="noResults" className="searchpanel-empty-scene" />
           <p className="searchpanel-empty-text">{t('Nichts gefunden.')}</p>
         </div>
+      ) : search.running && search.results.length === 0 ? (
+        // A long search: Nyu waits along. Faded in late (CSS), so a quick one never shows her.
+        <div className="searchpanel-empty searchpanel-wait">
+          <NyuScene name="startup" className="searchpanel-empty-scene" />
+        </div>
       ) : (
         <ul className="searchpanel-results">
           {search.results.map((result, index) => (
