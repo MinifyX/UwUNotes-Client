@@ -300,14 +300,18 @@ export function MultiReplaceDialog() {
             {t('Zeile hinzufügen')}
           </button>
           <p className="multireplace-summary" role="status">
-            {preview.capped
-              ? t('Mehr als {count} Treffer — bitte die Suche eingrenzen.', { count: REPLACE_CAP })
-              : scope === 'all'
-                ? t('{count} Treffer in {docs} Dateien', {
-                    count: preview.total,
-                    docs: preview.docs,
+            {preview.noSelection
+              ? t('Für „nur in Auswahl“ zuerst Text markieren.')
+              : preview.capped
+                ? t('Mehr als {count} Treffer — bitte die Suche eingrenzen.', {
+                    count: REPLACE_CAP,
                   })
-                : t('{count} Treffer', { count: preview.total })}
+                : scope === 'all'
+                  ? t('{count} Treffer in {docs} Dateien', {
+                      count: preview.total,
+                      docs: preview.docs,
+                    })
+                  : t('{count} Treffer', { count: preview.total })}
           </p>
         </div>
 

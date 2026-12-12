@@ -13,13 +13,13 @@
  * does.
  */
 
-import { ChangeSet, type ChangeSpec, type EditorState } from '@codemirror/state';
+import { ChangeSet, EditorState, type ChangeSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
 import { allDocs, getDoc, setDocState, type DocId } from './documents';
 import { compileSearch, expandReplacement, REPLACE_CAP } from './find';
 import { t } from './i18n';
 import { toast } from './toast';
-import { activeView, allViews } from './views';
+import { allViews } from './views';
 import { activeDocId } from './workspace';
 
 export type Rule = {
@@ -71,7 +71,13 @@ export type RuleRun = {
  * {@link ruleErrors} before applying.
  */
 export function runRules(state: EditorState, rules: readonly Rule[], ranges: Range[]): RuleRun {
-  let current = state;
+  // Later rows search a bare state, not `state.update()`: that would reparse
+  // the language and grow the history once per row, on every preview. Only
+  // the word characters matter to a search, and the find bar takes them at
+  // the cursor too.
+  const wordChars = state.languageDataAt<string>('wordChars', state.selection.main.head).join('');
+  const bare = EditorState.languageData.of(() => [{ wordChars }]);
+  let current = EditorState.create({ doc: state.doc, extensions: bare });
   let changes = ChangeSet.empty(state.doc.length);
   let total = 0;
   const counts: (number | null)[] = [];
@@ -106,7 +112,7 @@ export function runRules(state: EditorState, rules: readonly Rule[], ranges: Ran
     total += specs.length;
     if (specs.length === 0) continue;
     const step = ChangeSet.of(specs, current.doc.length);
-    current = current.update({ changes: step }).state;
+    current = EditorState.create({ doc: step.apply(current.doc), extensions: bare });
     changes = changes.compose(step);
     ranges = ranges.map((range) => ({
       from: step.mapPos(range.from, -1),
@@ -133,18 +139,19 @@ function mountedView(state: EditorState): EditorView | undefined {
 /** The documents a scope reaches, or `null` with the reason already shown. */
 function targets(scope: Scope, quiet: boolean): Target[] | null {
   if (scope === 'all') {
-    return allDocs().map((doc) => ({
-      id: doc.meta.id,
-      state: doc.state,
-      view: mountedView(doc.state),
-      ranges: [{ from: 0, to: doc.state.doc.length }],
-    }));
+    return allDocs()
+      .filter((doc) => !doc.state.readOnly)
+      .map((doc) => ({
+        id: doc.meta.id,
+        state: doc.state,
+        view: mountedView(doc.state),
+        ranges: [{ from: 0, to: doc.state.doc.length }],
+      }));
   }
   const id = activeDocId();
   const doc = id ? getDoc(id) : undefined;
-  if (!id || !doc) return [];
-  const view = activeView();
-  const state = view && view.state === doc.state ? view.state : doc.state;
+  if (!id || !doc || doc.state.readOnly) return [];
+  const state = doc.state;
   if (scope === 'document') {
     return [{ id, state, view: mountedView(state), ranges: [{ from: 0, to: state.doc.length }] }];
   }
@@ -163,7 +170,14 @@ function targets(scope: Scope, quiet: boolean): Target[] | null {
   ];
 }
 
-export type Preview = { counts: (number | null)[]; total: number; capped: boolean; docs: number };
+export type Preview = {
+  counts: (number | null)[];
+  total: number;
+  capped: boolean;
+  docs: number;
+  /** Scope is the selection, but nothing is selected. */
+  noSelection: boolean;
+};
 
 /** Matches per row across the scope, for the dialog to show before anything changes. */
 export function previewRules(rules: readonly Rule[], scope: Scope): Preview {
@@ -171,7 +185,8 @@ export function previewRules(rules: readonly Rule[], scope: Scope): Preview {
   let total = 0;
   let capped = false;
   let docs = 0;
-  for (const target of targets(scope, true) ?? []) {
+  const reached = targets(scope, true);
+  for (const target of reached ?? []) {
     const run = runRules(target.state, rules, target.ranges);
     run.counts.forEach((count, index) => {
       if (count !== null) counts[index] = (counts[index] ?? 0) + count;
@@ -180,7 +195,7 @@ export function previewRules(rules: readonly Rule[], scope: Scope): Preview {
     capped ||= run.capped;
     if (run.total > 0) docs += 1;
   }
-  return { counts, total, capped, docs };
+  return { counts, total, capped, docs, noSelection: reached === null };
 }
 
 /**
@@ -200,7 +215,6 @@ export function applyRules(rules: readonly Rule[], scope: Scope): number {
   const planned: { target: Target; run: RuleRun }[] = [];
   let total = 0;
   for (const target of reached) {
-    if (target.state.readOnly) continue;
     const run = runRules(target.state, rules, target.ranges);
     if (run.capped || total + run.total > REPLACE_CAP) {
       toast(
@@ -280,7 +294,8 @@ export function savedLists(): Record<string, Rule[]> {
   try {
     const parsed: unknown = JSON.parse(window.localStorage.getItem(KEY) ?? '{}');
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return {};
-    const clean: Record<string, Rule[]> = {};
+    // No prototype: a list called `constructor` or `__proto__` is just a name.
+    const clean: Record<string, Rule[]> = Object.create(null);
     for (const [name, rules] of Object.entries(parsed).slice(0, MAX_LISTS)) {
       const sane = sanitizeRules(rules);
       if (name.trim() && sane.length > 0) clean[name] = sane;

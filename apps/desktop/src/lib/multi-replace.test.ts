@@ -53,6 +53,15 @@ describe('running a list of rules', () => {
     expect(result.counts).toEqual([null, null]);
   });
 
+  it('keeps the language word characters for later rows', () => {
+    const wordChars = EditorState.languageData.of(() => [{ wordChars: '-' }]);
+    const state = EditorState.create({ doc: 'a-b a', extensions: wordChars });
+    const rules = [rule('x', 'y'), rule('a', 'b', { wholeWord: true })];
+    // Changed first so the second row runs on a derived state.
+    const result = runRules(state, [rule('b', 'c'), ...rules], [{ from: 0, to: 5 }]);
+    expect(result.changes.apply(state.doc).toString()).toBe('a-c b');
+  });
+
   it('stays inside the given ranges, even as earlier rows change their length', () => {
     // Only "a a" in the middle is in range; the first row makes it longer.
     const result = run('a [a a] a', [rule('a', 'xx'), rule('xx', 'y')], [{ from: 3, to: 6 }]);
@@ -115,5 +124,31 @@ describe('applying to open documents', () => {
 
     expect(applyRules(rules, 'all')).toBe(2);
     expect(getDoc(second)?.state.doc.toString()).toBe('example.org example.org');
+    expect(getDoc(second)?.meta.dirty).toBe(true);
+
+    // The whole list is one undo step.
+    const { undo } = await import('@codemirror/commands');
+    const before = getDoc(first)!.state;
+    const twoRows = [rule('host', 'name'), rule('example.org', 'example.net')];
+    expect(applyRules(twoRows, 'document')).toBe(2);
+    let undone = getDoc(first)!.state;
+    undo({ state: undone, dispatch: (tr) => (undone = tr.state) });
+    expect(undone.doc.toString()).toBe(before.doc.toString());
+
+    // Nothing selected: the preview says so instead of a bare zero.
+    expect(previewRules(rules, 'selection').noSelection).toBe(true);
+  });
+
+  it('keeps saved list names that look like object keys', async () => {
+    vi.resetModules();
+    window.localStorage.clear();
+    const { saveList, savedLists, deleteList } = await import('./multi-replace');
+    expect(savedLists().constructor).toBeUndefined();
+    saveList('__proto__', [rule('a', 'b')]);
+    saveList('constructor', [rule('c', 'd')]);
+    expect(Object.keys(savedLists()).sort()).toEqual(['__proto__', 'constructor']);
+    expect(savedLists()['__proto__']?.[0]?.find).toBe('a');
+    deleteList('__proto__');
+    expect(Object.keys(savedLists())).toEqual(['constructor']);
   });
 });

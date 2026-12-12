@@ -4045,7 +4045,7 @@ and it exists for bug reports: quiet {
 }
 
 .multireplace-table tr[data-off] .multireplace-input {
-  opacity: 0.55;
+  color: var(--uwu-muted);
 }
 
 .multireplace-input {
