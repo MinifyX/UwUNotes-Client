@@ -36,6 +36,7 @@ import { takeRestoredScroll } from '../lib/session';
 import { registerView } from '../lib/views';
 import { focusPane, useWorkspace } from '../lib/workspace';
 import { EmptyPane } from './EmptyPane';
+import { LargeFileView } from './LargeFileView';
 import { MarkdownPreview } from './MarkdownPreview';
 import { TabBar } from './TabBar';
 
@@ -53,6 +54,9 @@ export function EditorPane({ pane }: { pane: PaneId }) {
   const previewWanted = usePreviewOpen(docId);
   const previewRatio = usePreviewRatio();
   const showPreview = docId !== null && previewWanted && isMarkdownDoc(docId);
+  // A large file has an empty stand-in state; its own view shows the file.
+  const largeMeta = docId !== null ? getDoc(docId)?.meta : undefined;
+  const largePath = largeMeta?.large ? largeMeta.path : null;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
@@ -188,7 +192,14 @@ export function EditorPane({ pane }: { pane: PaneId }) {
             : undefined
         }
       >
-        <div className="editorpane-host" ref={hostRef} hidden={docId === null} />
+        <div
+          className="editorpane-host"
+          ref={hostRef}
+          hidden={docId === null || largePath !== null}
+        />
+        {docId !== null && largePath !== null ? (
+          <LargeFileView key={docId} pane={pane} docId={docId} path={largePath} />
+        ) : null}
         {docId === null ? <EmptyPane pane={pane} /> : null}
         {/* Keyed on the document: a preview that gave up on one file (too
             large) has no reason to give up on the next tab's. */}

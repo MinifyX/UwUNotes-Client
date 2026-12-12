@@ -167,5 +167,7 @@
   "Normal": "Normal",
   "Hoch": "High",
   "„Hoch“ setzt Text und Linien schwarz auf weiß oder weiß auf schwarz.": "“High” sets text and lines black on white or white on black.",
-  "Bereiche": "Sections"
+  "Bereiche": "Sections",
+  "Große Dateien ab": "Large files from",
+  "Größere Dateien öffnen sofort, aber nur zum Lesen und ohne Hervorhebung. Gut für Logs und Dumps.": "Bigger files open instantly, but read-only and without highlighting. Good for logs and dumps."
 }
