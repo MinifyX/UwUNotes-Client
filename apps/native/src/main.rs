@@ -189,14 +189,15 @@ impl Notes {
         cx.spawn(async move |this, cx| {
             match task.await {
                 // The setup or the new copy takes over once this one is gone.
-                Ok(()) => cx.update(|cx| cx.quit()).ok(),
-                Err(error) => this
-                    .update(cx, |this, cx| {
+                Ok(()) => cx.update(|cx| cx.quit()),
+                Err(error) => {
+                    this.update(cx, |this, cx| {
                         this.status = format!("Update fehlgeschlagen: {error}").into();
                         cx.notify();
                     })
-                    .ok(),
-            };
+                    .ok();
+                }
+            }
         })
         .detach();
     }
