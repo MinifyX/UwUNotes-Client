@@ -143,7 +143,6 @@ export const writeTextFile = (args: {
   return sendText<SavedFile>('write_text_file', meta, text);
 };
 
-/** The file's current stamp, or `null` when it is gone. */
 /** Raw bytes of a file, for the hex view. Rust caps `len` at 1 MiB per call. */
 export const readBytes = async (path: string, offset: number, len: number): Promise<Uint8Array> =>
   asBytes(await invoke<RawBody>('read_bytes', { path, offset, len }));
@@ -154,6 +153,7 @@ export const encodeForDisk = async (
   meta: { encoding: EncodingLabel; bom: boolean; eol: Eol },
 ): Promise<Uint8Array> => asBytes(await sendText<RawBody>('encode_text', meta, text));
 
+/** The file's current stamp, or `null` when it is gone. */
 export const fileStatus = (path: string) => invoke<FileStamp | null>('file_status', { path });
 
 export const listDir = (path: string) => invoke<DirEntry[]>('list_dir', { path });
