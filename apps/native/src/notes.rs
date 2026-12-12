@@ -10,13 +10,14 @@ use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui_kit::component::input::{Editor, EditorState, InputEvent};
+use gpui_kit::component::input::{EditorState, InputEvent};
 use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::{v_flex, ActiveTheme as _};
 use uwu_gpui::{Button, ButtonSize, Icon, StatusBar, UwuTheme, UwuThemeExt as _};
 use gpui_kit::*;
-use uwunotes_fs::{read_file, write_file};
+use uwunotes_editor::view::{EditorPane, LargeView};
+use uwunotes_fs::{read_file, write_file, LargeFile};
 use uwunotes_session::{SessionStore, TrashNote};
 
 use crate::menus::*;
@@ -30,7 +31,10 @@ enum Body {
     /// Restored but never shown: no editor yet, which keeps a start with
     /// dozens of notes as fast as a start with one.
     Parked(String),
-    Live(Entity<EditorState>, Subscription),
+    Live(Entity<EditorPane>, Subscription),
+    /// Too big for the editor: shown read-only a screen at a time. Never
+    /// dirty, so it is never saved, parked as a draft or trashed.
+    Large(Entity<LargeView>),
 }
 
 struct Doc {
@@ -47,7 +51,8 @@ impl Doc {
     fn text(&self, cx: &App) -> String {
         match &self.body {
             Body::Parked(text) => text.clone(),
-            Body::Live(editor, _) => editor.read(cx).value().to_string(),
+            Body::Live(pane, _) => pane.read(cx).state.read(cx).value().to_string(),
+            Body::Large(_) => String::new(),
         }
     }
 
@@ -166,14 +171,26 @@ impl Notes {
     // ---- tabs -------------------------------------------------------------
 
     fn make_live(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let large = self
+            .docs
+            .get(ix)
+            .filter(|d| !d.dirty && matches!(d.body, Body::Parked(_)))
+            .and_then(|d| d.file.as_ref())
+            .map(|f| f.path.clone())
+            .filter(|p| session::is_large_file(p));
+        if let Some(path) = large {
+            match LargeFile::open(&path) {
+                Ok(file) => self.docs[ix].body = Body::Large(cx.new(|cx| LargeView::new(file, cx))),
+                Err(error) => self.status = format!("Öffnen fehlgeschlagen: {error}").into(),
+            }
+            return;
+        }
         let Some(doc) = self.docs.get_mut(ix) else { return };
         let Body::Parked(text) = &mut doc.body else { return };
         let text = std::mem::take(text);
-        let language = doc
-            .file
-            .as_ref()
-            .and_then(|f| f.path.extension())
-            .map_or_else(|| "text".to_owned(), |e| e.to_string_lossy().to_lowercase());
+        // shortcut: Cisco configs are recognised by extension only; content
+        // detection comes with uwunotes-text (PR #88).
+        let language = uwunotes_editor::language_for(doc.file.as_ref().map(|f| f.path.as_path()), false);
         let settings = AppSettings::get(cx).clone();
         let editor = cx.new(|cx| {
             EditorState::new(window, cx)
@@ -183,13 +200,14 @@ impl Notes {
                 .language(language)
                 .default_value(text)
         });
+        let pane = cx.new(|_| EditorPane::from_state(editor.clone()));
         let id = doc.id.clone();
         let subscription = cx.subscribe_in(&editor, window, move |this, _, event: &InputEvent, _, cx| {
             if matches!(event, InputEvent::Change) {
                 this.changed(&id, cx);
             }
         });
-        doc.body = Body::Live(editor, subscription);
+        doc.body = Body::Live(pane, subscription);
     }
 
     fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -198,8 +216,16 @@ impl Notes {
         }
         self.active = ix.min(self.docs.len() - 1);
         self.make_live(self.active, window, cx);
-        if let Body::Live(editor, _) = &self.docs[self.active].body {
-            editor.update(cx, |editor, cx| editor.focus(window, cx));
+        match &self.docs[self.active].body {
+            Body::Live(pane, _) => {
+                let editor = pane.read(cx).state.clone();
+                editor.update(cx, |editor, cx| editor.focus(window, cx));
+            }
+            Body::Large(view) => {
+                let handle = view.focus_handle(cx);
+                window.focus(&handle, cx);
+            }
+            Body::Parked(_) => {}
         }
         self.status = SharedString::default();
         cx.notify();
@@ -234,6 +260,14 @@ impl Notes {
     pub fn open_path(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(ix) = self.docs.iter().position(|d| d.file.as_ref().is_some_and(|f| f.path == path)) {
             self.activate(ix, window, cx);
+            return;
+        }
+        if session::is_large_file(&path) {
+            session::remember(&mut self.recent, &path);
+            self.rebuild_menus(cx);
+            let file = OnDisk { path: path.clone(), encoding: "UTF-8".into(), bom: false, eol: Default::default(), stamp: None };
+            let doc = Doc { id: session::new_id(), name: session::file_name(&path), body: Body::Parked(String::new()), file: Some(file), dirty: false, draft_stale: false };
+            self.push_doc(doc, window, cx);
             return;
         }
         match read_file(&path, None) {
@@ -292,6 +326,15 @@ impl Notes {
 
     fn reload(&mut self, _: &Reload, window: &mut Window, cx: &mut Context<Self>) {
         let Some(path) = self.docs[self.active].file.as_ref().map(|f| f.path.clone()) else { return };
+        if session::is_large_file(&path) {
+            // The large-file view reads the file anew when it is built.
+            let doc = &mut self.docs[self.active];
+            doc.body = Body::Parked(String::new());
+            doc.dirty = false;
+            doc.draft_stale = false;
+            self.activate(self.active, window, cx);
+            return;
+        }
         match read_file(&path, None) {
             Ok(loaded) => {
                 let doc = &mut self.docs[self.active];
@@ -315,6 +358,11 @@ impl Notes {
 
     /// Writes tab `ix` to its file. `false` when it has none or writing failed.
     fn save_doc(&mut self, ix: usize, cx: &mut Context<Self>) -> bool {
+        if matches!(self.docs[ix].body, Body::Large(_)) {
+            self.status = "Große Dateien werden nur gelesen, nicht gespeichert.".into();
+            cx.notify();
+            return false;
+        }
         let text = self.docs[ix].text(cx);
         let doc = &mut self.docs[ix];
         let Some(file) = doc.file.as_mut() else { return false };
@@ -577,8 +625,8 @@ impl Notes {
     fn apply_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let settings = AppSettings::get(cx).clone();
         for doc in &self.docs {
-            if let Body::Live(editor, _) = &doc.body {
-                editor.update(cx, |editor, cx| {
+            if let Body::Live(pane, _) = &doc.body {
+                pane.read(cx).state.clone().update(cx, |editor, cx| {
                     editor.set_soft_wrap(settings.soft_wrap, window, cx);
                     editor.set_line_number(settings.line_numbers, window, cx);
                 });
@@ -699,8 +747,9 @@ impl Render for Notes {
             window.set_window_title(&title);
             self.title = title;
         }
-        let editor = match &doc.body {
-            Body::Live(editor, _) => Some(editor.clone()),
+        let body: Option<AnyView> = match &doc.body {
+            Body::Live(pane, _) => Some(pane.clone().into()),
+            Body::Large(view) => Some(view.clone().into()),
             Body::Parked(_) => None,
         };
         let theme = cx.theme();
@@ -728,7 +777,7 @@ impl Render for Notes {
             .on_action(cx.listener(Self::about))
             .child(self.menu_bar.clone())
             .child(self.render_tabs(cx))
-            .child(div().flex_1().min_h_0().children(editor.map(|editor| Editor::new(&editor).h_full().bordered(false))))
+            .child(div().flex_1().min_h_0().children(body))
             .child(StatusBar::new().start(status))
     }
 }
