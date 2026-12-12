@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 static MAIN_STARTED: OnceLock<f64> = OnceLock::new();
+static SETUP_DONE: OnceLock<f64> = OnceLock::new();
 
 fn now_ms() -> f64 {
     SystemTime::now()
@@ -22,6 +23,11 @@ pub fn mark_main() {
     MAIN_STARTED.get_or_init(now_ms);
 }
 
+/// End of Tauri's `setup`: what is left before the page is the WebView itself.
+pub fn mark_setup() {
+    SETUP_DONE.get_or_init(now_ms);
+}
+
 /// Wall-clock milliseconds since the epoch, by mark name, from the page.
 #[tauri::command]
 pub fn startup_probe(marks: std::collections::BTreeMap<String, f64>) {
@@ -30,6 +36,7 @@ pub fn startup_probe(marks: std::collections::BTreeMap<String, f64>) {
     };
     let line = serde_json::json!({
         "main": MAIN_STARTED.get().copied().unwrap_or(0.0),
+        "setup": SETUP_DONE.get().copied().unwrap_or(0.0),
         "probe": now_ms(),
         "marks": marks,
     });

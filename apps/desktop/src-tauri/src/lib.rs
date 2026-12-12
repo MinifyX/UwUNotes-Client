@@ -143,6 +143,7 @@ pub fn run() {
             if let Ok(cwd) = std::env::current_dir() {
                 opened::receive_args(app.handle(), std::env::args_os(), &cwd);
             }
+            startup::mark_setup();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
