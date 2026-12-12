@@ -34,6 +34,15 @@ grep-regex = "0.1"
 grep-searcher = "0.1"
 ignore = "0.4"
 
+# uwunotes-text: these three already in the tree (grep-regex, Tauri), so they
+# add no new third-party code.
+percent-encoding = "2"
+regex = "1"
+roxmltree = "0.20"
+# HTML entity decoding needs the full HTML5 table (2000+ names); small, one
+# tiny dependency (utf8-width).
+html-escape = "0.3"
+
 # The setup (apps/setup/src-tauri). It carries the editor inside itself, packed
 # with zstd — the macOS app bundle as a tar archive first (tar) — and writes
 # the things an installation is made of: on Windows the registry entry under
