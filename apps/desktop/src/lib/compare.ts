@@ -439,22 +439,27 @@ let reference: DocId | null = null;
 export function compareWithText(doc: DocId, text: string, name: string): void {
   const meta = getMeta(doc);
   if (!meta) return;
+  if (paneIds(getWorkspace().layout).length < 2) arrangeColumns(2);
+  const pair = comparePair();
+  if (!pair) return;
+  const [left, right] = pair;
   const ref = openDoc({
     path: null,
     name,
     text,
     languageOverride: resolveLanguage(meta)?.id ?? null,
   });
-  if (paneIds(getWorkspace().layout).length < 2) arrangeColumns(2);
-  const pair = comparePair();
-  if (!pair) return;
-  const [left, right] = pair;
   showDoc(ref, left);
   if (paneOf(doc) === right) showDoc(doc);
   else moveTabToPane(doc, right);
   forgetReference();
   reference = ref;
   startCompare([left, right]);
+}
+
+/** The reference tab of a running comparison: the session leaves it out, unless it was typed in. */
+export function isCompareReference(id: DocId): boolean {
+  return id === reference;
 }
 
 function forgetReference() {

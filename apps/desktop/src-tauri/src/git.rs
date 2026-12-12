@@ -638,11 +638,10 @@ fn head_bytes(file: &Path, limit: usize, timeout: Duration) -> Result<Vec<u8>, H
     // filter or textconv. `HEAD:./name` is relative to `-C`, so the path is
     // one argument git parses itself and never a pattern or an option.
     let spec = format!("HEAD:./{name}");
-    run_bounded(
-        git_command(program, folder, &["cat-file", "blob", &spec]),
-        limit,
-        timeout,
-    )
+    let mut command = git_command(program, folder, &["cat-file", "blob", &spec]);
+    // A partial clone would otherwise fetch a missing blob from its remote.
+    command.env("GIT_NO_LAZY_FETCH", "1");
+    run_bounded(command, limit, timeout)
 }
 
 /// Runs `command` and returns its stdout, but gives up past `limit` bytes or

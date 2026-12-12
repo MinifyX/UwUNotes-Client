@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { compareWithText, getCompare, nextDifferenceIndex, stopCompare } from './compare';
+import {
+  compareWithText,
+  getCompare,
+  isCompareReference,
+  nextDifferenceIndex,
+  stopCompare,
+} from './compare';
 import { getMeta, openDoc } from './documents';
 import { paneIds } from './layout';
 import { getWorkspace, paneOf, resetWorkspace, showDoc } from './workspace';
@@ -39,9 +45,12 @@ describe('comparing with a text that is not open', () => {
     expect(getMeta(reference)?.dirty).toBe(false);
     expect(paneOf(doc)).toBe(right);
     expect(getCompare()).toMatchObject({ active: true, left, right });
+    expect(isCompareReference(reference)).toBe(true);
+    expect(isCompareReference(doc)).toBe(false);
 
     stopCompare();
     expect(getMeta(reference)).toBeUndefined();
+    expect(isCompareReference(reference)).toBe(false);
     expect(getMeta(doc)).toBeDefined();
   });
 });
