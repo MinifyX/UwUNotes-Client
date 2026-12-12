@@ -16,7 +16,7 @@ import { saveDoc } from './files';
 import { selectedText } from './hash-tool';
 import { locale, t } from './i18n';
 import { toast } from './toast';
-import { defaultShell, type CommandDraft } from './saved-commands';
+import { defaultShell, isWindows, type CommandDraft } from './saved-commands';
 import { activeDocId } from './workspace';
 
 export type { CommandDraft, SavedCommand } from './saved-commands';
@@ -31,8 +31,19 @@ export {
   useSavedCommands,
 } from './saved-commands';
 
-/** What the panel keeps: the last five megabytes (in UTF-16 units, close enough). */
-export const OUTPUT_LIMIT = 5 * 1024 * 1024;
+/**
+ * What the panel shows: the last megabyte and at most 10 000 lines. Rust keeps
+ * up to five megabytes per batch; the page keeps less, because every line is a
+ * line box the WebView lays out again on each batch, and a few hundred
+ * thousand short lines (`yes`, a chatty build) freeze or crash it.
+ */
+export const OUTPUT_LIMIT = 1024 * 1024;
+export const LINE_LIMIT = 10_000;
+/** Pieces of the log stay this small, so a batch re-renders only the last one. */
+const PIECE = 64 * 1024;
+
+/** A piece of output on screen; `key` stays the same while the piece is shown. */
+export type ShownChunk = OutputChunk & { key: number };
 
 /** Whether the command needs the file on disk. */
 export function usesFile(command: string): boolean {
@@ -55,8 +66,8 @@ export type OutputState = {
   open: boolean;
   running: boolean;
   command: string;
-  chunks: OutputChunk[];
-  /** Older output was dropped to stay under {@link OUTPUT_LIMIT}. */
+  chunks: ShownChunk[];
+  /** Older output was dropped to stay under {@link OUTPUT_LIMIT} or {@link LINE_LIMIT}. */
   dropped: boolean;
   result: RunResult | null;
   error: string | null;
@@ -73,7 +84,7 @@ let output: OutputState = {
 };
 const outputListeners = new Set<() => void>();
 let current: string | null = null;
-let counter = 0;
+let keys = 0;
 
 function commit(next: Partial<OutputState>) {
   output = { ...output, ...next };
@@ -94,36 +105,57 @@ export function useOutput(): OutputState {
 }
 
 /**
- * `incoming` added to `chunks`, neighbours of the same stream merged, the
- * oldest text cut once the total passes `limit`.
+ * `incoming` added to `chunks`: neighbours of the same stream merged up to
+ * {@link PIECE}, then the oldest text cut until at most `limit` characters and
+ * `lines` line breaks are left.
  */
 export function appendOutput(
-  chunks: readonly OutputChunk[],
+  chunks: readonly ShownChunk[],
   incoming: readonly OutputChunk[],
   limit: number,
-): { chunks: OutputChunk[]; dropped: boolean } {
-  const next = chunks.map((chunk) => ({ ...chunk }));
+  lines = LINE_LIMIT,
+): { chunks: ShownChunk[]; dropped: boolean } {
+  const next = [...chunks];
   for (const chunk of incoming) {
-    if (!chunk.text) continue;
-    const last = next[next.length - 1];
-    if (last && last.stream === chunk.stream) last.text += chunk.text;
-    else next.push({ ...chunk });
-  }
-  let size = next.reduce((sum, chunk) => sum + chunk.text.length, 0);
-  let dropped = false;
-  while (size > limit && next.length > 0) {
-    dropped = true;
-    const first = next[0]!;
-    const excess = size - limit;
-    if (first.text.length <= excess) {
-      size -= first.text.length;
-      next.shift();
-    } else {
-      first.text = first.text.slice(excess);
-      size -= excess;
+    let text = chunk.text;
+    while (text) {
+      const last = next[next.length - 1];
+      if (last && last.stream === chunk.stream && last.text.length < PIECE) {
+        const room = PIECE - last.text.length;
+        next[next.length - 1] = { ...last, text: last.text + text.slice(0, room) };
+        text = text.slice(room);
+      } else {
+        next.push({ stream: chunk.stream, text: text.slice(0, PIECE), key: (keys += 1) });
+        text = text.slice(PIECE);
+      }
     }
   }
-  return { chunks: next, dropped };
+
+  // Walk back from the end to the oldest character that may stay.
+  let size = 0;
+  let breaks = 0;
+  for (let index = next.length - 1; index >= 0; index -= 1) {
+    const text = next[index]!.text;
+    let cut = -1;
+    for (let at = text.length - 1; at >= 0; at -= 1) {
+      if (size + (text.length - at) > limit) {
+        cut = at + 1;
+        break;
+      }
+      if (text.charCodeAt(at) === 10 && ++breaks > lines) {
+        cut = at + 1;
+        break;
+      }
+    }
+    if (cut < 0) {
+      size += text.length;
+      continue;
+    }
+    const kept = next.slice(index + 1);
+    if (cut < text.length) kept.unshift({ ...next[index]!, text: text.slice(cut) });
+    return { chunks: kept, dropped: true };
+  }
+  return { chunks: next, dropped: false };
 }
 
 /** `850 ms`, `2,4 s`, `3:05 min`. */
@@ -159,15 +191,17 @@ export async function runCommand(next: CommandDraft): Promise<void> {
     toast('error', t('Dieser Befehl braucht eine gespeicherte Datei.'));
     return;
   }
-  const selection = selectedText();
-  if (next.shell === 'cmd' && /[\r\n]/.test(selection) && next.command.includes('{auswahl}')) {
+  // Only when it is used: a select-all in a big file is not sent along for nothing.
+  const selection = next.command.includes('{auswahl}') ? selectedText() : '';
+  const shell = isWindows() ? (next.shell === 'powershell' ? 'powershell' : 'cmd') : 'sh';
+  if (shell === 'cmd' && /[\r\n]/.test(selection)) {
     toast('error', t('cmd kann keine Auswahl mit Zeilenumbrüchen übergeben. PowerShell kann das.'));
     return;
   }
 
   if (current && output.running) void cancelShellCommand(current).catch(() => undefined);
-  counter += 1;
-  const id = `run-${counter}`;
+  // Unique across page reloads, so an older run's handle in Rust is never overwritten.
+  const id = crypto.randomUUID();
   current = id;
   commit({
     open: true,

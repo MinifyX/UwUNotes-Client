@@ -10,9 +10,13 @@ import {
 } from './run-command';
 
 describe('appendOutput', () => {
+  const plain = (chunks: { stream: string; text: string }[]) =>
+    chunks.map(({ stream, text }) => ({ stream, text }));
+
   it('merges neighbours of the same stream', () => {
+    const first = appendOutput([], [{ stream: 'stdout', text: 'a' }], 100);
     const { chunks, dropped } = appendOutput(
-      [{ stream: 'stdout', text: 'a' }],
+      first.chunks,
       [
         { stream: 'stdout', text: 'b' },
         { stream: 'stderr', text: 'c' },
@@ -20,23 +24,48 @@ describe('appendOutput', () => {
       ],
       100,
     );
-    expect(chunks).toEqual([
+    expect(plain(chunks)).toEqual([
       { stream: 'stdout', text: 'ab' },
       { stream: 'stderr', text: 'c' },
     ]);
+    // The merged piece keeps its key, so React only updates that one span.
+    expect(chunks[0]!.key).toBe(first.chunks[0]!.key);
     expect(dropped).toBe(false);
   });
 
   it('keeps the newest text under the limit and says so', () => {
-    const before = [{ stream: 'stdout' as const, text: '12345' }];
+    const before = appendOutput([], [{ stream: 'stdout', text: '12345' }], 100).chunks;
     const { chunks, dropped } = appendOutput(before, [{ stream: 'stderr', text: 'abcdef' }], 8);
-    expect(chunks).toEqual([
+    expect(plain(chunks)).toEqual([
       { stream: 'stdout', text: '45' },
       { stream: 'stderr', text: 'abcdef' },
     ]);
     expect(dropped).toBe(true);
     // The input is not touched: React compares the old state with the new.
     expect(before[0]!.text).toBe('12345');
+  });
+
+  it('keeps at most the given number of lines', () => {
+    const { chunks, dropped } = appendOutput(
+      [],
+      [
+        { stream: 'stdout', text: 'a\nb\n' },
+        { stream: 'stderr', text: 'c\nd' },
+      ],
+      100,
+      2,
+    );
+    expect(plain(chunks)).toEqual([
+      { stream: 'stdout', text: 'b\n' },
+      { stream: 'stderr', text: 'c\nd' },
+    ]);
+    expect(dropped).toBe(true);
+  });
+
+  it('splits a flood into pieces with their own keys', () => {
+    const { chunks } = appendOutput([], [{ stream: 'stdout', text: 'x'.repeat(150_000) }], 1e6);
+    expect(chunks.map((chunk) => chunk.text.length)).toEqual([65_536, 65_536, 18_928]);
+    expect(new Set(chunks.map((chunk) => chunk.key)).size).toBe(3);
   });
 });
 

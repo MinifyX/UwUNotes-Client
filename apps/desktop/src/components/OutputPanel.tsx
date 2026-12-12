@@ -108,9 +108,9 @@ export function OutputPanel() {
             {'\n'}
           </span>
         ) : null}
-        {output.chunks.map((chunk, index) => (
+        {output.chunks.map((chunk) => (
           <span
-            key={index}
+            key={chunk.key}
             className={chunk.stream === 'stderr' ? 'outputpanel-stderr' : undefined}
           >
             {chunk.text}
