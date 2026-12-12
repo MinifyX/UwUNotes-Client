@@ -1,0 +1,25 @@
+!
+version 15.2
+hostname R1
+logging host 192.0.2.10
+!
+interface GigabitEthernet0/0.10
+ description Uplink "core"
+ ip address 192.0.2.1 255.255.255.0
+ ipv6 address 2001:db8::1/64
+ speed 100M
+ no shutdown
+ notify on
+!
+router bgp 65000
+ neighbor 192.0.2.2 remote-as 65001
+ address-family ipv4
+  network 198.51.100.0 mask 255.255.255.0
+ exit-address-family
+!
+mac address-table static 0011.2233.4455 vlan 10 interface Gi1/0/1
+
+line vty 0 4
+ password 7 0822455D0A16
+ login
+end

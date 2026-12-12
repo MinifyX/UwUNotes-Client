@@ -26,7 +26,7 @@ import {
   type Occasion,
 } from '../components/nyu/occasions';
 import { N_ } from './i18n';
-import { getSettings, subscribeSettings } from './settings';
+import { getSettings, nyuOn, subscribeSettings } from './settings';
 
 /* ── The shape ─────────────────────────────────────────── */
 
@@ -740,7 +740,7 @@ export function setProgress(next: NyuProgress, announce = true): void {
 
 /** Remembers a secret for the Nyu page. Counting is off with levels off, and so is this. */
 export function findSecret(secret: SecretId): void {
-  if (!getSettings().nyuLevels) return;
+  if (!nyuOn(getSettings(), 'nyuLevels')) return;
   setProgress(noteSecret(current, secret));
 }
 
@@ -758,7 +758,7 @@ export function resetProgress(): void {
 
 /** The hat for right now, by settings, progress and date. */
 export function currentHat(now = new Date()): HatId | null {
-  return pickHat(current, now, getSettings().nyuOccasions);
+  return pickHat(current, now, nyuOn(getSettings(), 'nyuOccasions'));
 }
 
 function subscribeHat(listener: () => void): () => void {

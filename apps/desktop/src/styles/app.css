@@ -1452,6 +1452,16 @@ input[type='radio'] {
   height: auto;
 }
 
+.searchpanel-wait {
+  animation: searchpanel-wait-in 400ms ease 1.5s both;
+}
+
+@keyframes searchpanel-wait-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .searchpanel-empty-text {
   font-size: 12.5px;
 }
