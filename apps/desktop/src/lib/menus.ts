@@ -462,6 +462,7 @@ function settingsMenu(): MenuEntry[] {
   return [
     c('app.settings', t('Einstellungen…')),
     c('app.palette', t('Befehlspalette…')),
+    c('app.importNpp', t('Aus Notepad++ übernehmen…')),
     separator(),
     ...(updatesAvailableInApp() ? [c('app.checkUpdates', t('Nach Updates suchen…'))] : []),
     c('app.about'),

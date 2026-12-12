@@ -1079,6 +1079,12 @@ function appCommands(): Command[] {
       run: () => openDialog('settings'),
     },
     {
+      id: 'app.importNpp',
+      title: () => t('Aus Notepad++ übernehmen'),
+      group,
+      run: () => import('./npp-import').then((module) => module.importFromNotepadPlusPlus()),
+    },
+    {
       id: 'app.about',
       title: () => t('Über UwUNotes'),
       group,
