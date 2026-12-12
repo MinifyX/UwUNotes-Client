@@ -148,10 +148,12 @@ impl Render for Notes {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.report_once(window);
         let theme = cx.theme();
+        let (background, foreground, muted, border) =
+            (theme.background, theme.foreground, theme.muted_foreground, theme.border);
         v_flex()
             .size_full()
-            .bg(theme.background)
-            .text_color(theme.foreground)
+            .bg(background)
+            .text_color(foreground)
             .on_action(cx.listener(Self::open))
             .on_action(cx.listener(Self::save))
             .child(self.menu_bar.clone())
@@ -161,9 +163,9 @@ impl Render for Notes {
                     .px_2()
                     .py_1()
                     .text_xs()
-                    .text_color(theme.muted_foreground)
+                    .text_color(muted)
                     .border_t_1()
-                    .border_color(theme.border)
+                    .border_color(border)
                     .child(self.status.clone()),
             )
     }
