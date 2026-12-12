@@ -47,6 +47,8 @@ import { CompareBar } from './components/CompareBar';
 import { revealFrom, UwuLabels } from '@uwusuite/design';
 import { NativeMenu } from './components/NativeMenu';
 import { HashDialog } from './components/HashDialog';
+import { OutputPanel } from './components/OutputPanel';
+import { RunCommandDialog } from './components/RunCommandDialog';
 import { CommandPalette } from './components/CommandPalette';
 import { FindBar } from './components/FindBar';
 import { GoToLine } from './components/GoToLine';
@@ -197,6 +199,7 @@ export function App() {
               to decide whether the replace row is showing. */}
             {dialog === 'find' || dialog === 'replace' ? <FindBar /> : null}
             {dialog === 'projectSearch' ? <SearchPanel /> : null}
+            <OutputPanel />
           </div>
         </div>
 
@@ -220,6 +223,7 @@ export function App() {
         {dialog === 'settings' ? <SettingsDialog /> : null}
         {dialog === 'about' ? <AboutDialog /> : null}
         {dialog === 'hash' ? <HashDialog /> : null}
+        {dialog === 'runCommand' ? <RunCommandDialog /> : null}
         {dialog === 'nyu' ? <NyuDialog /> : null}
       </div>
     </UwuLabels>

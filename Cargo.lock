@@ -4815,6 +4815,7 @@ dependencies = [
  "trash",
  "uwunotes-fs",
  "uwunotes-history",
+ "uwunotes-run",
  "uwunotes-session",
  "windows-sys 0.59.0",
 ]
@@ -4849,6 +4850,15 @@ dependencies = [
  "tracing",
  "uwunotes-fs",
  "zstd",
+]
+
+[[package]]
+name = "uwunotes-run"
+version = "0.9.0"
+dependencies = [
+ "libc",
+ "serde",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]

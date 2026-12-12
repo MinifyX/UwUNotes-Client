@@ -34,6 +34,8 @@ behaviour has one list, one switch, and one place where a mistake is caught.
   it: the editor surface, the command palette, and the **Plugins** menu, where
   each switched-on plugin gets a submenu with its commands, like in Notepad++.
   A user who has never read this file still knows where to look.
+  The one exception is a plugin that cannot work without a surface — see
+  [When a plugin needs a dialog or a panel](#when-a-plugin-needs-a-dialog-or-a-panel).
 
 ## The shape
 
@@ -221,6 +223,22 @@ something the user asked for by name, at a moment they chose.
 `view.focus()` at the end, because the palette took the keyboard and nothing
 gives it back on its own.
 
+## When a plugin needs a dialog or a panel
+
+_Befehl ausführen_ (`run-command.ts`) runs shell commands, and it cannot do
+that without a field to type one into and somewhere to show the output. It
+still brings no UI of its own in the sense above. Its command opens an app
+component through the dialog slot in `lib/commands.ts` (`openDialog('runCommand')`),
+the output panel is an app component too (`components/OutputPanel.tsx`,
+mounted in `App.tsx` next to the search panel), and both are built from
+`Modal.tsx` and `@uwusuite/design` like every other dialog. The plugin module
+itself only registers commands. The process, the quoting of `{datei}` and
+the output cap are in Rust (`crates/uwunotes-run`).
+
+It is the one plugin that touches the system. That is why it is off by
+default: a plugin that runs what is typed into it is not right for a person
+who does not know it exists.
+
 ## Enabling, and where the switch lives
 
 Every registered plugin appears in **Einstellungen → Erweiterungen** with its
@@ -264,8 +282,9 @@ something optional must never cost the user their editor.
   explain a failure raises its own toast, the way the Base64 decoder explains
   that the selection is not valid Base64.
 - **The same id registered twice.** The second one replaces the first in place,
-  keeping its position in the list. Useful for hot reload, and not a mechanism
-  to build on.
+  keeping its position in the list. Useful for hot reload, and the one way a
+  plugin's list of commands can change: _Befehl ausführen_ registers itself
+  again whenever the user saves or deletes a command.
 - **Stored state that cannot be read.** A corrupt or unavailable
   `uwunotes.plugins` is treated as "everything at its default", which is a
   working editor rather than a broken one.

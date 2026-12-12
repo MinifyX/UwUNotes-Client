@@ -265,6 +265,36 @@ export const searchFiles = (request: SearchRequest, onEvent: (event: SearchEvent
 
 export const cancelSearch = (id: string) => invoke<void>('cancel_search', { id });
 
+/* ── Plugins → Befehl ausführen ────────────────────────── */
+
+/** `sh` everywhere but Windows; Rust runs `sh` there whatever is asked for. */
+export type RunShell = 'sh' | 'cmd' | 'powershell';
+
+export type RunRequest = {
+  id: string;
+  /** With `{datei}` and friends still in it: Rust fills and quotes them. */
+  command: string;
+  shell: RunShell;
+  path: string | null;
+  selection: string;
+};
+
+export type OutputChunk = { stream: 'stdout' | 'stderr'; text: string };
+
+export type CommandEvent =
+  | { kind: 'output'; chunks: OutputChunk[]; dropped: boolean }
+  | { kind: 'done'; code: number | null; millis: number; cancelled: boolean };
+
+/** Streams the output; resolves once the command has ended. */
+export const runShellCommand = (request: RunRequest, onEvent: (event: CommandEvent) => void) => {
+  const channel = new Channel<CommandEvent>();
+  channel.onmessage = onEvent;
+  return invoke<void>('run_command', { request, onEvent: channel });
+};
+
+/** Stops the command and everything it started. */
+export const cancelShellCommand = (id: string) => invoke<void>('cancel_command', { id });
+
 export type ReplaceRequest = SearchOptions & {
   replacement: string;
   /**

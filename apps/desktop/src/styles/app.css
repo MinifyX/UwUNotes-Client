@@ -853,10 +853,11 @@ input[type='radio'] {
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas:
     'compare search'
-    'splits search';
+    'splits search'
+    'output search';
   background: var(--uwu-canvas);
 }
 
@@ -4027,4 +4028,153 @@ and it exists for bug reports: quiet {
     font-size: 9.5pt;
     line-height: 1.4;
   }
+}
+
+/* ── Plugins → Befehl ausführen ────────────────────────── */
+
+.runcommand {
+  display: grid;
+  gap: 14px;
+}
+
+.runcommand-input {
+  font-family: var(--uwu-mono);
+}
+
+.runcommand-save {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.runcommand-save > :first-child {
+  flex: 1;
+}
+
+.runcommand-saved-title {
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--uwu-muted);
+}
+
+.runcommand-saved-row {
+  display: grid;
+  grid-template-columns: minmax(6rem, auto) minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px solid var(--uwu-hairline);
+}
+
+.runcommand-saved-name {
+  font-weight: 600;
+}
+
+.runcommand-saved-command {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--uwu-mono);
+  font-size: 12px;
+  color: var(--uwu-muted);
+}
+
+/*
+ * The output of a command, under the editors. A third of the area at most, so
+ * the file it is about stays the larger thing on screen.
+ */
+.outputpanel {
+  grid-area: output;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: min(16rem, 34vh);
+  min-width: 0;
+  background: var(--uwu-surface);
+  border-top: 1px solid var(--uwu-hairline);
+}
+
+.outputpanel-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 6px 4px 12px;
+  border-bottom: 1px solid var(--uwu-hairline);
+}
+
+.outputpanel-title {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--uwu-muted);
+}
+
+.outputpanel-command {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--uwu-mono);
+  font-size: 12px;
+  color: var(--uwu-ink);
+}
+
+.outputpanel-status {
+  flex: none;
+  font-size: 12px;
+  color: var(--uwu-muted);
+}
+
+.outputpanel-status[data-state='failed'] {
+  color: var(--uwu-code-deleted);
+}
+
+.outputpanel-close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--uwu-muted);
+}
+
+.outputpanel-close:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--uwu-warning-ink) 22%, transparent);
+  color: var(--uwu-ink);
+}
+
+.outputpanel-log {
+  margin: 0;
+  padding: 8px 12px;
+  overflow: auto;
+  font-family: var(--uwu-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--uwu-ink);
+  background: var(--uwu-canvas);
+}
+
+.outputpanel-log:focus-visible {
+  outline: 2px solid var(--uwu-pink);
+  outline-offset: -2px;
+}
+
+.outputpanel-stderr {
+  color: var(--uwu-warning-ink);
+}
+
+.outputpanel-note {
+  color: var(--uwu-muted);
+  font-style: italic;
 }
