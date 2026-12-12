@@ -34,7 +34,34 @@ behaviour has one list, one switch, and one place where a mistake is caught.
   it: the editor surface, the command palette, and the **Plugins** menu, where
   each switched-on plugin gets a submenu with its commands, like in Notepad++.
   A user who has never read this file still knows where to look.
-  The one exception is a plugin that cannot work without a surface — see
+  A command that needs an answer before it can run asks through
+  `ask()`/`askText()` in [`lib/prompt.ts`](../apps/desktop/src/lib/prompt.ts),
+  the app's own dialog, and reports back with a toast — the column tools ask
+  which delimiter to align on this way. Label such a command with a trailing
+  `…`. Anything that needs more than one question or one text field is a
+  feature, not a plugin.
+
+  One exception is a command that cannot work without a form — a list of
+  rows to fill in, say. Such a command opens a dialog the **app** owns: a
+  component in `components/` built on `Modal.tsx`, a name in the
+  `DialogName` slot of `lib/commands.ts` and one line in `App.tsx`, with the
+  logic in `lib/`. Mehrfach-Ersetzen
+  ([`multi-replace.ts`](../apps/desktop/src/editor/extensions/multi-replace.ts))
+  does this. The plugin still only contributes the command; switching it off
+  removes the way in.
+
+  Another is the spell checker
+  ([`spellcheck.ts`](../apps/desktop/src/editor/extensions/spellcheck.ts)),
+  whose suggestions need a menu at the word. It does not render anything
+  itself: it publishes what the menu should show, and an app-owned host
+  ([`SpellMenu.tsx`](../apps/desktop/src/components/SpellMenu.tsx), mounted in
+  `App.tsx` next to `PromptHost`) draws it with the app's `ContextMenu`. A
+  plugin that really needs a surface follows that pattern: a small store in
+  the plugin, a host component in `components/` built from existing pieces.
+  Heavy work (the dictionaries) goes in a Web Worker that is only created on
+  first use, so a switched-off plugin costs nothing at start-up.
+
+  Befehl ausführen needs both a dialog and an output panel — see
   [When a plugin needs a dialog or a panel](#when-a-plugin-needs-a-dialog-or-a-panel).
 
 ## The shape
@@ -238,6 +265,39 @@ the output cap are in Rust (`crates/uwunotes-run`).
 It is the one plugin that touches the system. That is why it is off by
 default: a plugin that runs what is typed into it is not right for a person
 who does not know it exists.
+
+## When a plugin needs a window: the switch for an app feature
+
+Some Notepad++ plugins are really a window — the HEX-Editor is a grid that
+reads the disk. That does not fit the rules above, and they are not bent for
+it. Instead the window is ordinary app UI and the plugin is only its switch:
+
+- The window is a dialog in `components/` built on [`Modal.tsx`](../apps/desktop/src/components/Modal.tsx),
+  with one more name in the dialog slot of `lib/commands.ts`.
+- Disk access goes through `lib/api.ts` like every other feature.
+- The plugin registers one command that opens it, and exports a
+  `…Enabled()` helper so other app code (an offer in a prompt, a toast action)
+  can ask whether to show the way in.
+
+[`hex-view.ts`](../apps/desktop/src/editor/extensions/hex-view.ts) is the
+example: `components/HexDialog.tsx` is the window, `lib/hex-view.ts` reads the
+bytes, and the plugin decides whether binary and oversized files offer it.
+
+## When a command needs a file or a view
+
+The rules above bend in one direction only: a command may call into the app.
+[`compare-tools.ts`](../apps/desktop/src/editor/extensions/compare-tools.ts)
+(**Vergleichen**) compares the current tab with its file on disk or with the
+last git commit. It reads through `lib/api.ts` (`readTextFile`, and
+`gitHeadText`, a small read-only command in `src-tauri/src/git.rs` with a
+timeout and a size cap), and it shows the result with
+`compareWithText()` from `lib/compare.ts`, which opens the other text as a tab
+and runs the comparison the View menu already has — compare bar, F8 and all.
+
+So the plugin still draws nothing. When a plugin seems to need a panel or a
+dialog, the panel belongs to the app, in `lib/` and `components/`, with a
+function the command calls; the plugin stays a switch and a few commands.
+Errors are toasts with a sentence, as for Base64.
 
 ## Enabling, and where the switch lives
 

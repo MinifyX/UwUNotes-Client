@@ -261,6 +261,15 @@ UwUNotes is free software under the [GNU GPL v3.0](LICENSE): use it, change it,
 fork it, share it. If you pass on a changed version, its source has to stay open
 too.
 
+### Spell check
+
+The spell checker plugin bundles [nspell](https://github.com/wooorm/nspell)
+(MIT) and two Hunspell dictionaries: German from igerman98 by Björn Jacke
+(`dictionary-de`, GPL-2.0 or GPL-3.0) and US English from SCOWL by Kevin
+Atkinson and others (`dictionary-en`, MIT and BSD-style). All compatible with
+GPL-3.0-only; the full texts are in [`licenses/`](licenses), and the About
+dialog lists them.
+
 ### Fonts
 
 The bundled fonts are under the [SIL Open Font License 1.1](https://openfontlicense.org);

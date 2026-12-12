@@ -42,6 +42,13 @@ const FONT_NOTICES = [
   'Manrope, Rubik, DM Sans — Copyright their respective project authors. SIL Open Font License 1.1.',
 ] as const;
 
+/** The spell checker's code and dictionaries; full texts in `licenses/`. */
+const SPELL_NOTICES = [
+  'nspell — Copyright (c) 2016 Titus Wormer. MIT License.',
+  'German dictionary (igerman98, via dictionary-de) — Copyright (C) 1999-2016 Björn Jacke. GNU GPL version 2 or 3.',
+  'English (US) dictionary (SCOWL, via dictionary-en) — Copyright 2000-2018 Kevin Atkinson and others. MIT and BSD-style licenses.',
+] as const;
+
 /** The suite, in the order the three were written. */
 const SIBLINGS = [
   { name: 'UwUMail', url: 'https://github.com/MinifyX/UwUMail-Client' },
@@ -133,6 +140,15 @@ function AboutBody() {
           <summary>{t('Schriften und ihre Urheber')}</summary>
           <ul lang="en">
             {FONT_NOTICES.map((notice) => (
+              <li key={notice}>{notice}</li>
+            ))}
+          </ul>
+        </details>
+
+        <details className="about-fonts">
+          <summary>{t('Wörterbücher und ihre Urheber')}</summary>
+          <ul lang="en">
+            {SPELL_NOTICES.map((notice) => (
               <li key={notice}>{notice}</li>
             ))}
           </ul>

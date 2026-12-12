@@ -740,15 +740,22 @@ function replacementFor(state: EditorState, hit: Hit, index: number): string {
   if (!hit.match) {
     return current.preserveCase ? matchCase(whole, current.replacement) : current.replacement;
   }
-  const match = hit.match;
-  const out = current.replacement.replace(/\$([$&\d])/g, (token0: string, token: string) => {
+  const out = expandDollars(current.replacement, hit.match);
+  return current.preserveCase ? matchCase(whole, out) : out;
+}
+
+/**
+ * The `$` template of a regex replacement, without the bar's state.
+ * Exported for `lib/multi-replace.ts`, which must mean the same by `$1`.
+ */
+export function expandDollars(template: string, match: readonly string[]): string {
+  return template.replace(/\$([$&\d])/g, (token0: string, token: string) => {
     if (token === '$') return '$';
-    if (token === '&') return match[0];
+    if (token === '&') return match[0] ?? '';
     const group = Number(token);
     if (group < 1 || group >= match.length) return token0;
     return match[group] ?? '';
   });
-  return current.preserveCase ? matchCase(whole, out) : out;
 }
 
 /**

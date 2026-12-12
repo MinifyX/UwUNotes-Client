@@ -116,6 +116,8 @@ export type DialogName =
   | 'about'
   | 'hash'
   | 'runCommand'
+  | 'hex'
+  | 'multiReplace'
   | 'nyu';
 
 export type UiState = { readonly dialog: DialogName | null };
