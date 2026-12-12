@@ -19,7 +19,10 @@ gpui-kit = { version = "=0.13.0", features = ["tree-sitter-html", "tree-sitter-c
 uwu-gpui = { git = "https://github.com/MinifyX/UwUSuite-Design", branch = "feat/uwu-gpui" }
 uwunotes-fs = { path = "../../crates/uwunotes-fs" }
 uwunotes-opened = { path = "../../crates/uwunotes-opened" }
+uwunotes-search = { path = "../../crates/uwunotes-search" }
 uwunotes-session = { path = "../../crates/uwunotes-session" }
+# Einfach (blocks, {1+10}, {Nr}) and Regex: the same search as the Tauri app.
+uwunotes-text = { path = "../../crates/uwunotes-text" }
 # Already in the tree through GPUI: the inbox for files from a second start,
 # and the system's data folder.
 async-channel = "2"

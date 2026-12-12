@@ -4,7 +4,7 @@
 //! menu, not in a command palette), so every module that adds a function also
 //! adds its entry here. Shortcuts follow Notepad++ where it has one.
 
-use gpui_kit::component::input::{Copy, Cut, Delete, Paste, Redo, Search, SelectAll, Undo};
+use gpui_kit::component::input::{Copy, Cut, Delete, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
 
 use crate::settings::{Appearance, NyuMode, Settings};
@@ -30,6 +30,24 @@ actions!(
         ToggleLineNumbers,
         OpenSettings,
         About,
+        // Search (search_ui.rs)
+        Find,
+        FindReplace,
+        FindInFilesOpen,
+        FindInFiles,
+        FindNext,
+        FindPrevious,
+        FindAllInCurrent,
+        FindAllInOpen,
+        SelectAllMatches,
+        ReplaceNext,
+        ReplaceAll,
+        ReplaceAllOpen,
+        StopSearch,
+        ToggleResults,
+        NextResult,
+        PreviousResult,
+        CloseFind,
     ]
 );
 
@@ -69,6 +87,17 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-z", ToggleSoftWrap, None),
         KeyBinding::new(m!(","), OpenSettings, None),
         KeyBinding::new("f1", About, None),
+        // Search: Notepad++'s keys where it has them.
+        KeyBinding::new(m!("f"), Find, None),
+        KeyBinding::new(m!("h"), FindReplace, None),
+        KeyBinding::new(m!("shift-f"), FindInFilesOpen, None),
+        KeyBinding::new("f3", FindNext, None),
+        KeyBinding::new("shift-f3", FindPrevious, None),
+        KeyBinding::new("alt-enter", SelectAllMatches, None),
+        KeyBinding::new("f4", NextResult, None),
+        KeyBinding::new("shift-f4", PreviousResult, None),
+        KeyBinding::new("f7", ToggleResults, None),
+        KeyBinding::new("escape", CloseFind, Some("FindBar")),
     ]);
 }
 
@@ -131,7 +160,23 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
             MenuItem::separator(),
             MenuItem::action("Alles markieren", SelectAll),
         ]),
-        Menu::new("Suchen").items([MenuItem::action("Suchen…", Search)]),
+        Menu::new("Suchen").items([
+            MenuItem::action("Suchen…", Find),
+            MenuItem::action("Ersetzen…", FindReplace),
+            MenuItem::action("In Dateien suchen…", FindInFilesOpen),
+            MenuItem::separator(),
+            MenuItem::action("Weitersuchen", FindNext),
+            MenuItem::action("Rückwärts suchen", FindPrevious),
+            MenuItem::action("Alle Treffer markieren", SelectAllMatches),
+            MenuItem::separator(),
+            MenuItem::action("Alle finden in aktueller Datei", FindAllInCurrent),
+            MenuItem::action("Alle finden in allen geöffneten Dateien", FindAllInOpen),
+            MenuItem::action("In allen geöffneten Dateien ersetzen", ReplaceAllOpen),
+            MenuItem::separator(),
+            MenuItem::action("Suchergebnisse ein/aus", ToggleResults),
+            MenuItem::action("Nächstes Suchergebnis", NextResult),
+            MenuItem::action("Vorheriges Suchergebnis", PreviousResult),
+        ]),
         Menu::new("Ansicht").items([
             MenuItem::action("Zeilenumbruch", ToggleSoftWrap).checked(settings.soft_wrap),
             MenuItem::action("Zeilennummern", ToggleLineNumbers).checked(settings.line_numbers),
