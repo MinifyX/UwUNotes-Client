@@ -79,6 +79,8 @@ pub struct Notes {
     title: String,
     persist_task: Option<Task<()>>,
     settings_window: Option<AnyWindowHandle>,
+    /// Keeps the active tab in view in a long row of notes.
+    tab_scroll: ScrollHandle,
     /// Saves so far: each one gets its own short Nyu cheer.
     saves: usize,
     probe: Option<(PathBuf, f64)>,
@@ -118,6 +120,7 @@ impl Notes {
             persist_task: None,
             settings_window: None,
             saves: 0,
+            tab_scroll: ScrollHandle::new(),
             probe,
             _subscriptions: subscriptions,
         };
@@ -218,6 +221,7 @@ impl Notes {
             return;
         }
         self.active = ix.min(self.docs.len() - 1);
+        self.tab_scroll.scroll_to_item(self.active);
         self.make_live(self.active, window, cx);
         match &self.docs[self.active].body {
             Body::Live(pane, _) => {
@@ -681,11 +685,11 @@ impl Notes {
             .w_full()
             .items_center()
             .child(
-                // Dozens of notes are normal here, and the row does not scroll by itself.
-                div().id("tab-row").flex_1().min_w_0().overflow_x_scroll().child(
+                div().flex_1().min_w_0().child(
                     Tabs::new("tabs")
                         .children_tabs(tabs)
                         .selected(self.active)
+                        .track_scroll(&self.tab_scroll)
                         .on_select(cx.listener(|this, ix: &usize, window, cx| this.activate(*ix, window, cx)))
                         .on_close(cx.listener(|this, ix: &usize, window, cx| this.close(*ix, window, cx))),
                 ),
