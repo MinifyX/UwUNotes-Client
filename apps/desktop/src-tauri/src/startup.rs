@@ -10,6 +10,7 @@ use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 static MAIN_STARTED: OnceLock<f64> = OnceLock::new();
+static SETUP_BEGAN: OnceLock<f64> = OnceLock::new();
 static SETUP_DONE: OnceLock<f64> = OnceLock::new();
 
 fn now_ms() -> f64 {
@@ -21,6 +22,11 @@ fn now_ms() -> f64 {
 /// First thing in `run`, so the loader's share is the gap before it.
 pub fn mark_main() {
     MAIN_STARTED.get_or_init(now_ms);
+}
+
+/// Start of Tauri's `setup`: the plugins are in, the window is not yet.
+pub fn mark_setup_begin() {
+    SETUP_BEGAN.get_or_init(now_ms);
 }
 
 /// End of Tauri's `setup`: what is left before the page is the WebView itself.
@@ -36,6 +42,7 @@ pub fn startup_probe(marks: std::collections::BTreeMap<String, f64>) {
     };
     let line = serde_json::json!({
         "main": MAIN_STARTED.get().copied().unwrap_or(0.0),
+        "setupBegin": SETUP_BEGAN.get().copied().unwrap_or(0.0),
         "setup": SETUP_DONE.get().copied().unwrap_or(0.0),
         "probe": now_ms(),
         "marks": marks,

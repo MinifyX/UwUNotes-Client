@@ -112,6 +112,7 @@ pub fn run() {
         // click is the same everywhere.
         .on_menu_event(|app, event| menu::forward(app, &event))
         .setup(|app| {
+            startup::mark_setup_begin();
             // %APPDATA%\app.uwunotes.desktop on Windows. UWUNOTES_DIR points
             // somewhere else, so trying things out never touches the session
             // the user actually works in.

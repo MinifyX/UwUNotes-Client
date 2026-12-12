@@ -12,6 +12,7 @@
 //
 // Columns are milliseconds since the process was spawned:
 //   main     Rust's `run()` began (before it: the loader and DLLs)
+//   setupBegin  Tauri's setup starts (plugins are in)
 //   setup    Tauri's setup is done (after it: the window and WebView2)
 //   page     the WebView started loading the page
 //   script   the JavaScript bundle is parsed and running
@@ -46,7 +47,7 @@ const file = join(work, 'notiz.txt');
 writeFileSync(file, 'interface Gi0/1\n description Uplink\n'.repeat(200));
 const probe = join(work, 'probe.jsonl');
 
-const COLUMNS = ['main', 'setup', 'page', 'script', 'ready', 'file', 'exit'];
+const COLUMNS = ['main', 'setupBegin', 'setup', 'page', 'script', 'ready', 'file', 'exit'];
 
 function once() {
   const dir = mkdtempSync(join(work, 'dir-'));
@@ -69,6 +70,7 @@ function once() {
       const at = (ms) => Math.round(ms - spawned);
       done({
         main: at(report.main),
+        setupBegin: at(report.setupBegin),
         setup: at(report.setup),
         page: at(report.marks.navigation),
         script: at(report.marks.script),
