@@ -169,6 +169,8 @@ function searchMenu(): MenuEntry[] {
     c('find.find', t('Suchen…')),
     c('find.replace', t('Ersetzen…')),
     c('find.inFiles', t('In Dateien suchen…')),
+    c('find.allInDoc'),
+    c('find.allInOpen'),
     separator(),
     c('find.gotoLine'),
     separator(),

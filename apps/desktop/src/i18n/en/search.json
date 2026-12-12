@@ -55,5 +55,12 @@
   "Ordner wählen …": "Choose a folder …",
   "Durchsuchen …": "Browse …",
   "Durchsucht wurden die geöffneten Dateien.": "Searched the open files.",
-  "Kein Ordner gewählt — durchsucht werden die offenen Dokumente.": "No folder chosen — searching the open documents instead."
+  "Kein Ordner gewählt — durchsucht werden die offenen Dokumente.": "No folder chosen — searching the open documents instead.",
+  "Aktuellen Datei": "Current file",
+  "Durchsucht wurde die aktuelle Datei.": "Searched the current file.",
+  "Suchergebnisse": "Search results",
+  "Alle in dieser Datei": "All in this file",
+  "Alle in offenen Dateien": "All in open files",
+  "Alle in aktueller Datei finden": "Find all in current file",
+  "Alle in offenen Dateien finden": "Find all in open files"
 }

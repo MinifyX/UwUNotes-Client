@@ -164,9 +164,9 @@ export function SearchPanel() {
     search.searched && !search.running && search.results.length === 0 && search.error === null;
 
   return (
-    <aside className="searchpanel" aria-label={t('In Dateien suchen')} onKeyDown={onKeyDown}>
+    <aside className="searchpanel" aria-label={t('Suchergebnisse')} onKeyDown={onKeyDown}>
       <header className="searchpanel-header">
-        <h2 className="searchpanel-title">{t('In Dateien suchen')}</h2>
+        <h2 className="searchpanel-title">{t('Suchergebnisse')}</h2>
         <button
           type="button"
           className="searchpanel-close"
@@ -227,6 +227,15 @@ export function SearchPanel() {
 
         <fieldset className="searchpanel-scope">
           <legend className="searchpanel-glob-label">{t('Suchen in')}</legend>
+          <label className="searchpanel-option">
+            <input
+              type="radio"
+              name={`${baseId}-scope`}
+              checked={search.scope === 'current'}
+              onChange={() => updateProjectSearch({ scope: 'current' })}
+            />
+            <span>{t('Aktuellen Datei')}</span>
+          </label>
           <label className="searchpanel-option">
             <input
               type="radio"
@@ -381,9 +390,11 @@ export function SearchPanel() {
         )}
         {search.inMemory && (
           <p className="searchpanel-status-warn">
-            {search.scope === 'open'
-              ? t('Durchsucht wurden die geöffneten Dateien.')
-              : t('Kein Ordner gewählt — durchsucht werden die offenen Dokumente.')}
+            {search.scope === 'current'
+              ? t('Durchsucht wurde die aktuelle Datei.')
+              : search.scope === 'open'
+                ? t('Durchsucht wurden die geöffneten Dateien.')
+                : t('Kein Ordner gewählt — durchsucht werden die offenen Dokumente.')}
           </p>
         )}
       </div>

@@ -32,6 +32,7 @@ import {
   type FindState,
 } from '../lib/find';
 import { t, useLanguage } from '../lib/i18n';
+import { findAllFromBar } from '../lib/project-search';
 import { keysText } from '../lib/shortcuts';
 import { focusActiveView } from '../lib/views';
 import { Icon, ICONS } from '@uwusuite/design';
@@ -289,6 +290,25 @@ export function FindBar() {
             </button>
           </>
         )}
+      </div>
+
+      <div className="findbar-actions">
+        <button
+          type="button"
+          className="findbar-button findbar-button-wide"
+          disabled={nothingToFind}
+          onClick={() => findAllFromBar('current')}
+        >
+          {t('Alle in dieser Datei')}
+        </button>
+        <button
+          type="button"
+          className="findbar-button findbar-button-wide"
+          disabled={nothingToFind}
+          onClick={() => findAllFromBar('open')}
+        >
+          {t('Alle in offenen Dateien')}
+        </button>
       </div>
 
       <button

@@ -30,9 +30,9 @@ import {
   type SearchOptions,
 } from './api';
 import { closeDialog, getUiState } from './commands';
-import { allDocs, findByPath, getDoc, setDocState, type DocId } from './documents';
+import { allDocs, findByPath, getDoc, setDocState, type Doc, type DocId } from './documents';
 import { checkDiskChanges, describeApiError, openPaths } from './files';
-import { compileSearch } from './find';
+import { compileSearch, getFind } from './find';
 import { snapshotFilesOnDisk } from './history';
 import { t } from './i18n';
 import { ask } from './prompt';
@@ -78,7 +78,7 @@ export type ProjectSearchState = {
    * "Find in Files" takes any directory, not only an opened one, and that is
    * how people who never open a folder search a whole log directory.
    */
-  scope: 'open' | 'folder';
+  scope: 'current' | 'open' | 'folder';
   /** The folder for `scope: 'folder'`; empty means the opened folder. */
   directory: string;
   replacement: string;
@@ -219,7 +219,7 @@ function activeFileFolder(): string {
 
 /** The folder a search would walk, or `null` for the open documents. */
 export function searchRoot(state: ProjectSearchState = current): string | null {
-  if (state.scope === 'open') return null;
+  if (state.scope !== 'folder') return null;
   return state.directory.trim() || getWorkspace().folder;
 }
 
@@ -286,7 +286,11 @@ export function runProjectSearch(): void {
   }
 
   if (!folder) {
-    const found = scanOpenDocuments(query);
+    const active = activeDocId();
+    const found = scanOpenDocuments(
+      query,
+      current.scope === 'current' ? (doc) => doc.meta.id === active : () => true,
+    );
     commit({
       ...current,
       results: found.results,
@@ -379,7 +383,10 @@ function absorb(event: SearchEvent): void {
  * preview, because that is the contract `SearchMatch` states and the panel
  * slices the preview with them without thinking about it.
  */
-function scanOpenDocuments(query: SearchQuery): {
+function scanOpenDocuments(
+  query: SearchQuery,
+  include: (doc: Doc) => boolean,
+): {
   results: FileResult[];
   matches: number;
   truncated: boolean;
@@ -388,7 +395,7 @@ function scanOpenDocuments(query: SearchQuery): {
   let matches = 0;
   let truncated = false;
 
-  for (const doc of allDocs()) {
+  for (const doc of allDocs().filter(include)) {
     const text = doc.state.doc;
     const cursor = query.getCursor(doc.state);
     const hits: SearchMatch[] = [];
@@ -421,6 +428,25 @@ function scanOpenDocuments(query: SearchQuery): {
   }
 
   return { results, matches, truncated };
+}
+
+/**
+ * Notepad++'s "Find All in Current Document" / "in All Opened Documents":
+ * takes the find bar's query and flags and lists every hit in the panel.
+ */
+export function findAllFromBar(scope: 'current' | 'open'): void {
+  const find = getFind();
+  if (!find.query) return;
+  commit({
+    ...current,
+    open: true,
+    scope,
+    query: find.query,
+    regex: find.regex,
+    caseSensitive: find.caseSensitive,
+    wholeWord: find.wholeWord,
+  });
+  runProjectSearch();
 }
 
 /* ── Going to a result ─────────────────────────────────── */
