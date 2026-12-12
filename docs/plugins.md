@@ -29,10 +29,11 @@ behaviour has one list, one switch, and one place where a mistake is caught.
   the app should be doing on purpose, in `lib/api.ts`, with an error path and a
   user-visible failure. If your plugin needs a file, it is a feature, not a
   plugin.
-- **No UI of its own.** No panel, no menu, no status bar item, no settings
-  field. Everything a plugin contributes shows up in exactly two places: the
-  editor surface and the command palette. A user who has never read this file
-  still knows where to look.
+- **No UI of its own.** No panel, no status bar item, no settings field.
+  Everything a plugin contributes shows up in three places the app draws for
+  it: the editor surface, the command palette, and the **Plugins** menu, where
+  each switched-on plugin gets a submenu with its commands, like in Notepad++.
+  A user who has never read this file still knows where to look.
 
 ## The shape
 

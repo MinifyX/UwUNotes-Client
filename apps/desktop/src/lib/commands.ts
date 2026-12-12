@@ -84,6 +84,8 @@ import { checkForUpdateNow, updatesAvailableInApp } from './updates';
 import { pluginCommands } from '../editor/extensions/registry';
 import { applyDocLanguage } from '../editor/setup';
 import { LANGUAGES } from '../editor/languages';
+import { getFind } from './find';
+import { findAllFromBar } from './project-search';
 
 export type Command = {
   id: string;
@@ -441,6 +443,20 @@ function searchCommands(): Command[] {
       group,
       shortcut: shortcutLabel('find.inFiles'),
       run: () => openDialog('projectSearch'),
+    },
+    {
+      id: 'find.allInDoc',
+      title: () => t('Alle in aktueller Datei finden'),
+      group,
+      enabled: () => hasDoc() && getFind().query.length > 0,
+      run: () => findAllFromBar('current'),
+    },
+    {
+      id: 'find.allInOpen',
+      title: () => t('Alle in offenen Dateien finden'),
+      group,
+      enabled: () => getFind().query.length > 0,
+      run: () => findAllFromBar('open'),
     },
     {
       id: 'find.gotoLine',

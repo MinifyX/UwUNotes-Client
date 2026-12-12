@@ -29,6 +29,7 @@ import { activeDocId, forgetRecents, getWorkspace } from './workspace';
 import { zenActive } from './zen';
 import { LANGUAGES, PLAIN_TEXT, resolveLanguage } from '../editor/languages';
 import { applyDocLanguage } from '../editor/setup';
+import { allPlugins, pluginEnabled } from '../editor/extensions/registry';
 
 export type MenuEntry =
   | {
@@ -168,6 +169,8 @@ function searchMenu(): MenuEntry[] {
     c('find.find', t('Suchen…')),
     c('find.replace', t('Ersetzen…')),
     c('find.inFiles', t('In Dateien suchen…')),
+    c('find.allInDoc'),
+    c('find.allInOpen'),
     separator(),
     c('find.gotoLine'),
     separator(),
@@ -470,7 +473,6 @@ function settingsMenu(): MenuEntry[] {
 function toolsMenu(): MenuEntry[] {
   const commands = allCommands();
   const c = (id: string, label?: string) => command(id, { label }, commands);
-  const plugins = commands.filter((entry) => entry.group() === t('Erweiterungen'));
   return [
     ...HASH_ALGORITHMS.map((algorithm): MenuEntry => ({
       kind: 'submenu',
@@ -496,19 +498,39 @@ function toolsMenu(): MenuEntry[] {
         c('macro.manage'),
       ],
     },
-    {
+  ];
+}
+
+/* ── Plugins ───────────────────────────────────────────── */
+
+/**
+ * Where Notepad++ users look for them: one submenu per switched-on plugin,
+ * then the way to switch them.
+ */
+function pluginsMenu(): MenuEntry[] {
+  const commands = allCommands();
+  const byId = new Map(commands.map((entry) => [entry.id, entry]));
+  const submenus = allPlugins()
+    .filter((plugin) => pluginEnabled(plugin.id) && (plugin.commands?.length ?? 0) > 0)
+    .map((plugin): MenuEntry => ({
       kind: 'submenu',
-      id: 'tools-plugins',
-      label: t('Erweiterungen'),
-      disabled: plugins.length === 0,
+      id: `plugins-${plugin.id}`,
+      label: t(plugin.name),
       items: () =>
-        plugins.map((entry): MenuEntry => ({
-          kind: 'item',
-          id: entry.id,
-          label: entry.title(),
-          run: () => runCommand(entry.id),
-        })),
-    },
+        (plugin.commands ?? [])
+          .filter((entry) => byId.has(entry.id))
+          .map((entry): MenuEntry => ({
+            kind: 'item',
+            id: entry.id,
+            label: entry.title(),
+            shortcut: byId.get(entry.id)?.shortcut,
+            run: () => runCommand(entry.id),
+          })),
+    }));
+  return [
+    ...submenus,
+    ...(submenus.length > 0 ? [separator()] : []),
+    command('app.settings', { label: t('Plugins verwalten…') }, commands),
   ];
 }
 
@@ -553,5 +575,6 @@ export const MENUS: readonly TopMenu[] = [
   { id: 'language', label: () => t(N_('Sprache')), items: languageMenu },
   { id: 'settings', label: () => t(N_('Einstellungen')), items: settingsMenu },
   { id: 'tools', label: () => t(N_('Werkzeuge')), items: toolsMenu },
+  { id: 'plugins', label: () => t(N_('Plugins')), items: pluginsMenu },
   { id: 'nyu', label: () => t(N_('Nyu')), items: nyuMenu },
 ];

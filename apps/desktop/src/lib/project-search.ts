@@ -30,15 +30,15 @@ import {
   type SearchOptions,
 } from './api';
 import { closeDialog, getUiState } from './commands';
-import { allDocs, findByPath, getDoc, setDocState, type DocId } from './documents';
+import { allDocs, findByPath, getDoc, setDocState, type Doc, type DocId } from './documents';
 import { checkDiskChanges, describeApiError, openPaths } from './files';
-import { compileSearch } from './find';
+import { compileSearch, getFind } from './find';
 import { snapshotFilesOnDisk } from './history';
 import { t } from './i18n';
 import { ask } from './prompt';
 import { toast } from './toast';
 import { viewFor } from './views';
-import { activateDoc, getWorkspace, paneOf } from './workspace';
+import { activateDoc, activeDocId, getWorkspace, paneOf } from './workspace';
 import { EditorView } from '@codemirror/view';
 import type { SearchQuery } from '@codemirror/search';
 
@@ -73,6 +73,14 @@ export type ProjectSearchState = {
   include: string;
   exclude: string;
   respectIgnoreFiles: boolean;
+  /**
+   * Where to look: the open documents, or a folder on disk. Notepad++'s
+   * "Find in Files" takes any directory, not only an opened one, and that is
+   * how people who never open a folder search a whole log directory.
+   */
+  scope: 'current' | 'open' | 'folder';
+  /** The folder for `scope: 'folder'`; empty means the opened folder. */
+  directory: string;
   replacement: string;
   results: readonly FileResult[];
   files: number;
@@ -101,6 +109,8 @@ const EMPTY: ProjectSearchState = {
   include: '',
   exclude: '',
   respectIgnoreFiles: true,
+  scope: 'folder',
+  directory: '',
   replacement: '',
   results: [],
   files: 0,
@@ -126,6 +136,8 @@ export type ProjectSearchPatch = Partial<
     | 'include'
     | 'exclude'
     | 'respectIgnoreFiles'
+    | 'scope'
+    | 'directory'
     | 'replacement'
   >
 >;
@@ -171,7 +183,11 @@ function options(): SearchOptions {
  * this notices, and from then on the panel is just part of the window.
  */
 export function openProjectSearch(): void {
-  if (!current.open) commit({ ...current, open: true });
+  if (!current.open) {
+    // Like Notepad++: the folder starts as the one the current file is in.
+    const directory = current.directory || (getWorkspace().folder ? '' : activeFileFolder());
+    commit({ ...current, open: true, directory });
+  }
   if (getUiState().dialog === 'projectSearch') closeDialog();
 }
 
@@ -192,6 +208,19 @@ export function toggleFileCollapsed(id: string): void {
   const collapsed = new Set(current.collapsed);
   if (!collapsed.delete(id)) collapsed.add(id);
   commit({ ...current, collapsed });
+}
+
+/** The folder of the file in the active tab, or `''` for an unsaved note. */
+function activeFileFolder(): string {
+  const id = activeDocId();
+  const path = id ? getDoc(id)?.meta.path : null;
+  return path ? parentOf(path) : '';
+}
+
+/** The folder a search would walk, or `null` for the open documents. */
+export function searchRoot(state: ProjectSearchState = current): string | null {
+  if (state.scope !== 'folder') return null;
+  return state.directory.trim() || getWorkspace().folder;
 }
 
 /* ── Running a search ──────────────────────────────────── */
@@ -237,7 +266,7 @@ export function runProjectSearch(): void {
   const id = `project-search-${runs}`;
 
   const { query, error } = compileSearch(options());
-  const folder = getWorkspace().folder;
+  const folder = searchRoot();
   searchedWith = query ? options() : null;
   if (!query) {
     commit({
@@ -257,7 +286,11 @@ export function runProjectSearch(): void {
   }
 
   if (!folder) {
-    const found = scanOpenDocuments(query);
+    const active = activeDocId();
+    const found = scanOpenDocuments(
+      query,
+      current.scope === 'current' ? (doc) => doc.meta.id === active : () => true,
+    );
     commit({
       ...current,
       results: found.results,
@@ -350,7 +383,10 @@ function absorb(event: SearchEvent): void {
  * preview, because that is the contract `SearchMatch` states and the panel
  * slices the preview with them without thinking about it.
  */
-function scanOpenDocuments(query: SearchQuery): {
+function scanOpenDocuments(
+  query: SearchQuery,
+  include: (doc: Doc) => boolean,
+): {
   results: FileResult[];
   matches: number;
   truncated: boolean;
@@ -359,7 +395,7 @@ function scanOpenDocuments(query: SearchQuery): {
   let matches = 0;
   let truncated = false;
 
-  for (const doc of allDocs()) {
+  for (const doc of allDocs().filter(include)) {
     const text = doc.state.doc;
     const cursor = query.getCursor(doc.state);
     const hits: SearchMatch[] = [];
@@ -392,6 +428,25 @@ function scanOpenDocuments(query: SearchQuery): {
   }
 
   return { results, matches, truncated };
+}
+
+/**
+ * Notepad++'s "Find All in Current Document" / "in All Opened Documents":
+ * takes the find bar's query and flags and lists every hit in the panel.
+ */
+export function findAllFromBar(scope: 'current' | 'open'): void {
+  const find = getFind();
+  if (!find.query) return;
+  commit({
+    ...current,
+    open: true,
+    scope,
+    query: find.query,
+    regex: find.regex,
+    caseSensitive: find.caseSensitive,
+    wholeWord: find.wholeWord,
+  });
+  runProjectSearch();
 }
 
 /* ── Going to a result ─────────────────────────────────── */

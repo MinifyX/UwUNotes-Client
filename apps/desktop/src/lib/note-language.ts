@@ -13,6 +13,8 @@
  * language picked by hand.
  */
 
+import { detectCiscoIos } from '../editor/lang/cisco-ios';
+
 /** Only the start of a note is looked at; a guess must stay cheap. */
 const SCAN_CHARS = 8_000;
 
@@ -50,5 +52,13 @@ export function detectNoteLanguage(text: string, current: string | null = null):
     if (headings >= 2 || (headings >= 1 && lists >= 1)) return 'markdown';
   }
   if (current === 'markdown' && headings + lists + fences > 0) return 'markdown';
-  return null;
+  return detectFileLanguage(text);
+}
+
+/**
+ * What a file's content says when its name does not: only formats whose
+ * files carry no telling extension. `null` leaves it to the name.
+ */
+export function detectFileLanguage(text: string): string | null {
+  return detectCiscoIos(text) ? 'cisco-ios' : null;
 }

@@ -28,6 +28,7 @@ import { rust } from '@codemirror/lang-rust';
 import { languages as bundledLanguages } from '@codemirror/language-data';
 import type { Extension } from '@codemirror/state';
 import type { DocMeta } from '../lib/documents';
+import { ciscoIos } from './lang/cisco-ios';
 
 export type LanguageEntry = {
   /** Stable across releases: it is stored in the session as `languageOverride`. */
@@ -125,6 +126,15 @@ const FIRST_CLASS: LanguageEntry[] = [
     extensions: ['css', 'pcss', 'postcss'],
     load: async () => css(),
   },
+  {
+    // Not in `@codemirror/language-data`; network configs are what this editor
+    // replaces Notepad++ for. Files called `.cfg`/`.txt` get it by content.
+    id: 'cisco-ios',
+    name: 'Cisco IOS',
+    extensions: ['ios', 'nxos'],
+    filenames: ['running-config', 'startup-config'],
+    load: async () => ciscoIos,
+  },
 ];
 
 function idFor(name: string): string {
@@ -211,6 +221,9 @@ for (const [filename, key] of Object.entries(EXTRA_FILENAMES)) {
   if (entry) byFilename.set(filename, entry);
 }
 
+/** Languages a file name may resolve to that its content is allowed to overrule. */
+const VAGUE_IDS = new Set(['text', 'ttcn-cfg']);
+
 export function languageById(id: string): LanguageEntry | null {
   return byId.get(id) ?? null;
 }
@@ -270,5 +283,10 @@ export function automaticLanguage(meta: DocMeta): LanguageEntry | null {
     const guessed = languageById(meta.detectedLanguage);
     if (guessed) return guessed;
   }
-  return languageForFileName(meta.path ?? meta.name);
+  const byName = languageForFileName(meta.path ?? meta.name);
+  // A file whose name says nothing useful (`sw01.txt`, `router.cfg`) goes by its content.
+  if (meta.detectedLanguage && (byName === null || VAGUE_IDS.has(byName.id))) {
+    return languageById(meta.detectedLanguage) ?? byName;
+  }
+  return byName;
 }

@@ -32,12 +32,14 @@ import {
   replaceAllInFiles,
   resultsMatchForm,
   runProjectSearch,
+  searchRoot,
   stopProjectSearch,
   toggleFileCollapsed,
   updateProjectSearch,
   useProjectSearch,
   type FileResult,
 } from '../lib/project-search';
+import { pickFolder } from '../lib/api';
 import { focusActiveView } from '../lib/views';
 import { useWorkspace } from '../lib/workspace';
 import { NyuScene } from './nyu/scenes';
@@ -132,7 +134,14 @@ export function SearchPanel() {
 
   if (!search.open) return null;
 
-  const hasFolder = workspace.folder !== null;
+  // Read so the panel follows a folder being opened or closed.
+  void workspace.folder;
+  const hasFolder = searchRoot(search) !== null;
+
+  const browse = async () => {
+    const chosen = await pickFolder().catch(() => null);
+    if (chosen) updateProjectSearch({ scope: 'folder', directory: chosen });
+  };
 
   const dismiss = () => {
     closeProjectSearch();
@@ -155,9 +164,9 @@ export function SearchPanel() {
     search.searched && !search.running && search.results.length === 0 && search.error === null;
 
   return (
-    <aside className="searchpanel" aria-label={t('In Dateien suchen')} onKeyDown={onKeyDown}>
+    <aside className="searchpanel" aria-label={t('Suchergebnisse')} onKeyDown={onKeyDown}>
       <header className="searchpanel-header">
-        <h2 className="searchpanel-title">{t('In Dateien suchen')}</h2>
+        <h2 className="searchpanel-title">{t('Suchergebnisse')}</h2>
         <button
           type="button"
           className="searchpanel-close"
@@ -215,6 +224,60 @@ export function SearchPanel() {
             />
           </div>
         </div>
+
+        <fieldset className="searchpanel-scope">
+          <legend className="searchpanel-glob-label">{t('Suchen in')}</legend>
+          <label className="searchpanel-option">
+            <input
+              type="radio"
+              name={`${baseId}-scope`}
+              checked={search.scope === 'current'}
+              onChange={() => updateProjectSearch({ scope: 'current' })}
+            />
+            <span>{t('Aktuellen Datei')}</span>
+          </label>
+          <label className="searchpanel-option">
+            <input
+              type="radio"
+              name={`${baseId}-scope`}
+              checked={search.scope === 'open'}
+              onChange={() => updateProjectSearch({ scope: 'open' })}
+            />
+            <span>{t('Geöffneten Dateien')}</span>
+          </label>
+          <label className="searchpanel-option">
+            <input
+              type="radio"
+              name={`${baseId}-scope`}
+              checked={search.scope === 'folder'}
+              onChange={() => updateProjectSearch({ scope: 'folder' })}
+            />
+            <span>{t('Ordner')}</span>
+          </label>
+          <div className="searchpanel-directory">
+            <input
+              className="searchpanel-input"
+              type="text"
+              value={search.directory}
+              spellCheck={false}
+              autoComplete="off"
+              aria-label={t('Ordner')}
+              disabled={search.scope !== 'folder'}
+              placeholder={workspace.folder ?? t('Ordner wählen …')}
+              onChange={(event) => updateProjectSearch({ directory: event.target.value })}
+            />
+            <button
+              type="button"
+              className="searchpanel-button"
+              disabled={search.scope !== 'folder'}
+              onClick={() => {
+                void browse();
+              }}
+            >
+              {t('Durchsuchen …')}
+            </button>
+          </div>
+        </fieldset>
 
         <div className="searchpanel-globs">
           <label className="searchpanel-glob">
@@ -327,7 +390,11 @@ export function SearchPanel() {
         )}
         {search.inMemory && (
           <p className="searchpanel-status-warn">
-            {t('Kein Ordner geöffnet — durchsucht werden die offenen Dokumente.')}
+            {search.scope === 'current'
+              ? t('Durchsucht wurde die aktuelle Datei.')
+              : search.scope === 'open'
+                ? t('Durchsucht wurden die geöffneten Dateien.')
+                : t('Kein Ordner gewählt — durchsucht werden die offenen Dokumente.')}
           </p>
         )}
       </div>

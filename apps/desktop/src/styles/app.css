@@ -1351,6 +1351,33 @@ input[type='radio'] {
   cursor: pointer;
 }
 
+.searchpanel-scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.searchpanel-scope legend {
+  float: left;
+  padding: 0;
+}
+
+.searchpanel-directory {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 6px;
+}
+
+.searchpanel-directory .searchpanel-input {
+  flex: 1;
+  min-width: 0;
+}
+
 .searchpanel-actions {
   display: flex;
   gap: 6px;
