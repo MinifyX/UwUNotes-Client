@@ -38,7 +38,7 @@ import { t } from './i18n';
 import { ask } from './prompt';
 import { toast } from './toast';
 import { viewFor } from './views';
-import { activateDoc, getWorkspace, paneOf } from './workspace';
+import { activateDoc, activeDocId, getWorkspace, paneOf } from './workspace';
 import { EditorView } from '@codemirror/view';
 import type { SearchQuery } from '@codemirror/search';
 
@@ -73,6 +73,14 @@ export type ProjectSearchState = {
   include: string;
   exclude: string;
   respectIgnoreFiles: boolean;
+  /**
+   * Where to look: the open documents, or a folder on disk. Notepad++'s
+   * "Find in Files" takes any directory, not only an opened one, and that is
+   * how people who never open a folder search a whole log directory.
+   */
+  scope: 'open' | 'folder';
+  /** The folder for `scope: 'folder'`; empty means the opened folder. */
+  directory: string;
   replacement: string;
   results: readonly FileResult[];
   files: number;
@@ -101,6 +109,8 @@ const EMPTY: ProjectSearchState = {
   include: '',
   exclude: '',
   respectIgnoreFiles: true,
+  scope: 'folder',
+  directory: '',
   replacement: '',
   results: [],
   files: 0,
@@ -126,6 +136,8 @@ export type ProjectSearchPatch = Partial<
     | 'include'
     | 'exclude'
     | 'respectIgnoreFiles'
+    | 'scope'
+    | 'directory'
     | 'replacement'
   >
 >;
@@ -171,7 +183,11 @@ function options(): SearchOptions {
  * this notices, and from then on the panel is just part of the window.
  */
 export function openProjectSearch(): void {
-  if (!current.open) commit({ ...current, open: true });
+  if (!current.open) {
+    // Like Notepad++: the folder starts as the one the current file is in.
+    const directory = current.directory || (getWorkspace().folder ? '' : activeFileFolder());
+    commit({ ...current, open: true, directory });
+  }
   if (getUiState().dialog === 'projectSearch') closeDialog();
 }
 
@@ -192,6 +208,19 @@ export function toggleFileCollapsed(id: string): void {
   const collapsed = new Set(current.collapsed);
   if (!collapsed.delete(id)) collapsed.add(id);
   commit({ ...current, collapsed });
+}
+
+/** The folder of the file in the active tab, or `''` for an unsaved note. */
+function activeFileFolder(): string {
+  const id = activeDocId();
+  const path = id ? getDoc(id)?.meta.path : null;
+  return path ? parentOf(path) : '';
+}
+
+/** The folder a search would walk, or `null` for the open documents. */
+export function searchRoot(state: ProjectSearchState = current): string | null {
+  if (state.scope === 'open') return null;
+  return state.directory.trim() || getWorkspace().folder;
 }
 
 /* ── Running a search ──────────────────────────────────── */
@@ -237,7 +266,7 @@ export function runProjectSearch(): void {
   const id = `project-search-${runs}`;
 
   const { query, error } = compileSearch(options());
-  const folder = getWorkspace().folder;
+  const folder = searchRoot();
   searchedWith = query ? options() : null;
   if (!query) {
     commit({

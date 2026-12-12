@@ -29,7 +29,6 @@
   "{matches} Treffer in {files} Dateien": "{matches} matches in {files} files",
   "Abgebrochen bei {matches} Treffern — es gibt mehr.": "Cancelled at {matches} matches — there are more.",
   "{skipped} Dateien übersprungen (zu groß oder nicht lesbar).": "{skipped} files skipped (too big or not readable).",
-  "Kein Ordner geöffnet — durchsucht werden die offenen Dokumente.": "No folder open — the open documents are searched instead.",
   "Nichts gefunden.": "Nothing found.",
   "Kein gültiger regulärer Ausdruck: {message}": "Not a valid regular expression: {message}",
   "Der Suchausdruck lässt sich nicht verwenden.": "That search term can't be used.",
@@ -49,5 +48,12 @@
   "Dieser Ausdruck braucht zu lange — bitte umformulieren.": "This expression takes too long — please rephrase it.",
   "Mehr als {count} Treffer — bitte die Suche eingrenzen.": "More than {count} matches — please narrow the search.",
   "{done} Dateien geändert, {failed} übersprungen: {reason}": "{done} files changed, {failed} skipped: {reason}",
-  "Die Suche wurde geändert. Erst neu suchen, dann ersetzen.": "The search has changed. Search again before replacing."
+  "Die Suche wurde geändert. Erst neu suchen, dann ersetzen.": "The search has changed. Search again before replacing.",
+  "Suchen in": "Search in",
+  "Geöffneten Dateien": "Open files",
+  "Ordner": "Folder",
+  "Ordner wählen …": "Choose a folder …",
+  "Durchsuchen …": "Browse …",
+  "Durchsucht wurden die geöffneten Dateien.": "Searched the open files.",
+  "Kein Ordner gewählt — durchsucht werden die offenen Dokumente.": "No folder chosen — searching the open documents instead."
 }
