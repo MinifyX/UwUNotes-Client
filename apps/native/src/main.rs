@@ -88,6 +88,12 @@ fn main() {
         // UwUSuite theme, fonts and the kit's widgets in UwU colours.
         uwu_gpui::init(cx);
         probe_mark("uwu");
+        uwu_gpui::nyu::set_mode(settings.value.nyu.to_uwu(), cx);
+        // The painted poses are private: a release build puts them beside the
+        // executable; without the folder there is simply no Nyu.
+        if let Some(dir) = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("nyu"))) {
+            uwu_gpui::nyu::set_poses(uwu_gpui::NyuPoses::dir(dir).app(uwu_gpui::NyuPose::Notiz), cx);
+        }
         cx.set_global(settings);
         menus::bind_keys(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());

@@ -7274,7 +7274,7 @@ dependencies = [
 [[package]]
 name = "uwu-gpui"
 version = "2.1.0"
-source = "git+https://github.com/MinifyX/UwUSuite-Design?branch=feat%2Fuwu-gpui#fa7116218b146c0a81f37c0ca6f5eb17b1932deb"
+source = "git+https://github.com/MinifyX/UwUSuite-Design?branch=feat%2Fuwu-gpui-tabs-close#0d06dcbc63e1b98f929e1693d1756fd60ed29a64"
 dependencies = [
  "gpui-kit",
  "serde_json",

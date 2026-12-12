@@ -12,16 +12,16 @@ use std::time::Duration;
 
 use gpui_kit::component::input::{Editor, EditorState, InputEvent};
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::tab::{Tab, TabBar};
-use gpui_kit::component::{v_flex, ActiveTheme as _};
-use uwu_gpui::{Button, ButtonSize, Icon, StatusBar, UwuTheme, UwuThemeExt as _};
+use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _};
+use uwu_gpui::{nyu, Button, NyuCheer, NyuEmpty, NyuScene, ButtonSize, Icon, StatusBar, TabItem, Tabs, UwuTheme, UwuThemeExt as _};
+use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use uwunotes_fs::{read_file, write_file};
 use uwunotes_session::{SessionStore, TrashNote};
 
 use crate::menus::*;
 use crate::session::{self, DocSnapshot, OnDisk, Restored};
-use crate::settings::{AppSettings, Appearance, NyuMoment};
+use crate::settings::{AppSettings, Appearance};
 
 /// How long after the last keystroke the draft and the session are written.
 const PERSIST_DELAY: Duration = Duration::from_millis(700);
@@ -74,6 +74,8 @@ pub struct Notes {
     title: String,
     persist_task: Option<Task<()>>,
     settings_window: Option<AnyWindowHandle>,
+    /// Saves so far: each one gets its own short Nyu cheer.
+    saves: usize,
     probe: Option<(PathBuf, f64)>,
     _subscriptions: Vec<Subscription>,
 }
@@ -110,6 +112,7 @@ impl Notes {
             title: String::new(),
             persist_task: None,
             settings_window: None,
+            saves: 0,
             probe,
             _subscriptions: subscriptions,
         };
@@ -328,11 +331,8 @@ impl Notes {
                     store.drop_draft(&doc.id).ok();
                 }
                 session::remember(&mut self.recent, &path);
-                self.status = if AppSettings::get(cx).nyu.allows(NyuMoment::Saved) {
-                    format!("Gespeichert · {}  ฅ^•ﻌ•^ฅ", path.display()).into()
-                } else {
-                    format!("Gespeichert · {}", path.display()).into()
-                };
+                self.status = format!("Gespeichert · {}", path.display()).into();
+                self.saves += 1;
                 self.rebuild_menus(cx);
                 self.schedule_persist(cx);
                 cx.notify();
@@ -585,6 +585,7 @@ impl Notes {
             }
         }
         apply_appearance(window, cx);
+        nyu::set_mode(settings.nyu.to_uwu(), cx);
         self.rebuild_menus(cx);
         cx.notify();
     }
@@ -627,27 +628,21 @@ impl Notes {
     }
 
     fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let this = cx.entity().downgrade();
-        let tabs = self.docs.iter().enumerate().map(|(ix, doc)| {
-            let label = if doc.dirty { format!("● {}", doc.name) } else { doc.name.clone() };
-            let this = this.clone();
-            Tab::new().label(label).suffix(
-                Button::new(("close", ix))
-                    .ghost()
-                    .size(ButtonSize::Small)
-                    .icon(Icon::Close)
-                    .tooltip("Schließen")
-                    .on_click(move |_, window, cx| {
-                        cx.stop_propagation();
-                        this.update(cx, |this, cx| this.close(ix, window, cx)).ok();
-                    }),
+        let tabs = self.docs.iter().map(|doc| TabItem::new(doc.name.clone()).dirty(doc.dirty));
+        h_flex()
+            .w_full()
+            .items_center()
+            .child(
+                // Dozens of notes are normal here, and the row does not scroll by itself.
+                div().id("tab-row").flex_1().min_w_0().overflow_x_scroll().child(
+                    Tabs::new("tabs")
+                        .children_tabs(tabs)
+                        .selected(self.active)
+                        .on_select(cx.listener(|this, ix: &usize, window, cx| this.activate(*ix, window, cx)))
+                        .on_close(cx.listener(|this, ix: &usize, window, cx| this.close(*ix, window, cx))),
+                ),
             )
-        });
-        TabBar::new("tabs")
-            .selected_index(self.active)
-            .on_click(cx.listener(|this, ix: &usize, window, cx| this.activate(*ix, window, cx)))
-            .children(tabs)
-            .suffix(
+            .child(
                 Button::new("new-note")
                     .ghost()
                     .size(ButtonSize::Small)
@@ -699,6 +694,9 @@ impl Render for Notes {
             window.set_window_title(&title);
             self.title = title;
         }
+        // Nyu sleeps on an empty note, in the corner, never over the text.
+        // An untitled note nobody has typed in yet is empty by definition.
+        let empty = doc.file.is_none() && !doc.dirty;
         let editor = match &doc.body {
             Body::Live(editor, _) => Some(editor.clone()),
             Body::Parked(_) => None,
@@ -728,7 +726,26 @@ impl Render for Notes {
             .on_action(cx.listener(Self::about))
             .child(self.menu_bar.clone())
             .child(self.render_tabs(cx))
-            .child(div().flex_1().min_h_0().children(editor.map(|editor| Editor::new(&editor).h_full().bordered(false))))
-            .child(StatusBar::new().start(status))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .children(editor.map(|editor| Editor::new(&editor).h_full().bordered(false)))
+                    .when(empty, |area| {
+                        area.child(
+                            div()
+                                .absolute()
+                                .bottom_4()
+                                .right_4()
+                                .child(NyuEmpty::new(NyuScene::EmptyTab, "Leere Notiz").text("Einfach lostippen, gespeichert wird von selbst.")),
+                        )
+                    }),
+            )
+            .child(
+                StatusBar::new()
+                    .start(status)
+                    .end(div().when(self.saves > 0, |end| end.child(NyuCheer::new(("saved", self.saves))))),
+            )
     }
 }
