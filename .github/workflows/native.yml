@@ -48,7 +48,7 @@ jobs:
       - run: node scripts/bench-native.mjs apps/native/target/release/uwunotes.exe 11
         env:
           RUST_LOG: info
-          RUST_BACKTRACE: "1"
+          RUST_BACKTRACE: '1'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: uwunotes-native-windows-x64
