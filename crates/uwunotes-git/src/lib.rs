@@ -520,6 +520,106 @@ pub fn file_diff(file: &Path) -> Option<Vec<GitHunk>> {
     (!hunks.is_empty()).then_some(hunks)
 }
 
+/// Why the last committed state of a file could not be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HeadError {
+    /// No git on the PATH, or the Mac App Store build, which runs none.
+    NoGit,
+    NoRepository,
+    /// The repository names programs in its config; see [`repository_is_inert`].
+    Unsafe,
+    /// Untracked, new since the last commit, or a repository without commits.
+    NotCommitted,
+    TooLarge,
+    Timeout,
+    Failed,
+}
+
+impl HeadError {
+    /// One sentence for the user, in German like the rest of the UI.
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::NoGit => "Git ist nicht installiert oder hier nicht verfügbar.",
+            Self::NoRepository => "Diese Datei liegt in keinem Git-Repository.",
+            Self::Unsafe => "Dieses Repository startet eigene Programme. UwUNotes liest es deshalb nicht.",
+            Self::NotCommitted => "Diese Datei ist noch in keinem Commit.",
+            Self::TooLarge => "Der Git-Stand ist zu groß zum Vergleichen.",
+            Self::Timeout => "Git hat nicht rechtzeitig geantwortet.",
+            Self::Failed => "Der Git-Stand ließ sich nicht lesen.",
+        }
+    }
+}
+
+/// The bytes of `file` as of the last commit (`HEAD`), for "compare with the
+/// last git state". Gives up past `limit` bytes or after `timeout`. Blocks.
+pub fn head_bytes(file: &Path, limit: usize, timeout: Duration) -> Result<Vec<u8>, HeadError> {
+    let program = git_program().ok_or(HeadError::NoGit)?;
+    let folder = file.parent().ok_or(HeadError::NoRepository)?;
+    let name = file.file_name().and_then(|name| name.to_str()).ok_or(HeadError::Failed)?;
+    if git(folder, &["rev-parse", "--git-dir"]).is_none() {
+        return Err(HeadError::NoRepository);
+    }
+    if !repository_is_inert(folder) {
+        return Err(HeadError::Unsafe);
+    }
+    // `cat-file blob` and not `show`: it prints the stored bytes and runs no
+    // filter or textconv. `HEAD:./name` is relative to `-C`, so the path is
+    // one argument git parses itself and never a pattern or an option.
+    let spec = format!("HEAD:./{name}");
+    let mut command = Command::new(program);
+    command
+        .arg("-C")
+        .arg(folder)
+        .arg("--no-optional-locks")
+        .arg("-c")
+        .arg(no_hooks(program))
+        .arg("-c")
+        .arg("core.fsmonitor=false")
+        .args(["cat-file", "blob", &spec])
+        // A partial clone would otherwise fetch a missing blob from its remote.
+        .env("GIT_NO_LAZY_FETCH", "1")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    hide_console(&mut command);
+    run_bounded(command, limit, timeout)
+}
+
+/// Runs `command` and returns its stdout, but gives up past `limit` bytes or
+/// after `timeout`, killing the process either way. A non-zero exit is
+/// [`HeadError::NotCommitted`], the only way `cat-file` fails once the
+/// repository has been found.
+fn run_bounded(mut command: Command, limit: usize, timeout: Duration) -> Result<Vec<u8>, HeadError> {
+    use std::io::Read as _;
+
+    let mut child = command.spawn().map_err(|_| HeadError::Failed)?;
+    let mut stdout = child.stdout.take().ok_or(HeadError::Failed)?;
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let read = (&mut stdout).take(limit as u64 + 1).read_to_end(&mut bytes);
+        let _ = sender.send(read.map(|_| bytes));
+    });
+
+    let outcome = match receiver.recv_timeout(timeout) {
+        Ok(Ok(bytes)) if bytes.len() <= limit => Ok(bytes),
+        Ok(Ok(_)) => Err(HeadError::TooLarge),
+        Ok(Err(_)) => Err(HeadError::Failed),
+        Err(_) => Err(HeadError::Timeout),
+    };
+    let Ok(bytes) = outcome else {
+        // Killing one that already exited is a harmless error; the wait reaps it.
+        let _ = child.kill();
+        let _ = child.wait();
+        return outcome;
+    };
+    match child.wait() {
+        Ok(status) if status.success() => Ok(bytes),
+        Ok(_) => Err(HeadError::NotCommitted),
+        Err(_) => Err(HeadError::Failed),
+    }
+}
+
 /// Reads the `@@ -a,b +c,d @@` headers and nothing else.
 ///
 /// `-U0` means every header is followed by exactly the changed lines, so the
