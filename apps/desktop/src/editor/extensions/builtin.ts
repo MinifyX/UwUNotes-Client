@@ -37,6 +37,7 @@ import { registerCompareTools } from './compare-tools';
 import { registerDataTools } from './data-tools';
 import { registerMultiReplace } from './multi-replace';
 import { registerPlugin } from './registry';
+import { registerSpellcheck } from './spellcheck';
 import { registerTaskLists } from './task-lists';
 
 /* ── Trailing whitespace ───────────────────────────────── */
@@ -545,5 +546,6 @@ export function registerBuiltinPlugins(): void {
   registerColumnTools();
   registerMultiReplace();
   registerTaskLists();
+  registerSpellcheck();
   registerCompareTools();
 }
