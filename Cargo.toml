@@ -12,6 +12,7 @@ rust-version = "1.82"
 [workspace.dependencies]
 uwunotes-fs = { path = "crates/uwunotes-fs" }
 uwunotes-history = { path = "crates/uwunotes-history" }
+uwunotes-run = { path = "crates/uwunotes-run" }
 uwunotes-session = { path = "crates/uwunotes-session" }
 
 anyhow = "1"

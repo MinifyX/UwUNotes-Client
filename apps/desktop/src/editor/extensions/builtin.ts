@@ -38,6 +38,7 @@ import { registerDataTools } from './data-tools';
 import { registerHexView } from './hex-view';
 import { registerMultiReplace } from './multi-replace';
 import { registerPlugin } from './registry';
+import { registerRunCommand } from './run-command';
 import { registerSpellcheck } from './spellcheck';
 import { registerTaskLists } from './task-lists';
 
@@ -547,6 +548,7 @@ export function registerBuiltinPlugins(): void {
   registerColumnTools();
   registerMultiReplace();
   registerTaskLists();
+  registerRunCommand();
   registerHexView();
   registerSpellcheck();
   registerCompareTools();

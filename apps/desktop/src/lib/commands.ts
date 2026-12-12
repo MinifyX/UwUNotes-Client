@@ -115,6 +115,7 @@ export type DialogName =
   | 'settings'
   | 'about'
   | 'hash'
+  | 'runCommand'
   | 'hex'
   | 'multiReplace'
   | 'nyu';

@@ -190,16 +190,17 @@ are a Tauri build target away in theory and untried in practice.
 
 ## Project layout
 
-| Path                      | What lives there                                                      |
-| ------------------------- | --------------------------------------------------------------------- |
-| `apps/desktop`            | The Tauri 2 app: React UI, CodeMirror editor core, Rust shell         |
-| `apps/setup`              | The installer: the same Tauri and React, one window, the editor in it |
-| `crates/uwunotes-fs`      | Bytes: encoding detection, atomic writes, the tree, find in files     |
-| `crates/uwunotes-session` | The session file, the drafts beside it, the note trash                |
-| `crates/uwunotes-history` | Zeitreise: compressed, thinned-out versions of every file and note    |
-| `brand/`                  | Nyu in her notepad body: app icon, symbol, mono symbol                |
-| `docs/`                   | Vision, architecture, design, roadmap                                 |
-| `scripts/`                | The translation check, the setup build, the update feed               |
+| Path                      | What lives there                                                          |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `apps/desktop`            | The Tauri 2 app: React UI, CodeMirror editor core, Rust shell             |
+| `apps/setup`              | The installer: the same Tauri and React, one window, the editor in it     |
+| `crates/uwunotes-fs`      | Bytes: encoding detection, atomic writes, the tree, find in files         |
+| `crates/uwunotes-session` | The session file, the drafts beside it, the note trash                    |
+| `crates/uwunotes-run`     | Befehl ausführen: placeholders quoted per shell, process tree, output cap |
+| `crates/uwunotes-history` | Zeitreise: compressed, thinned-out versions of every file and note        |
+| `brand/`                  | Nyu in her notepad body: app icon, symbol, mono symbol                    |
+| `docs/`                   | Vision, architecture, design, roadmap                                     |
+| `scripts/`                | The translation check, the setup build, the update feed                   |
 
 ## Development
 
