@@ -59,5 +59,19 @@
   "Nach Blockauswahl sortieren (Zahlen aufsteigend)": "Sort by block selection (numbers ascending)",
   "Nach Blockauswahl sortieren (Zahlen absteigend)": "Sort by block selection (numbers descending)",
   "Zahlenreihe einfügen…": "Insert number sequence…",
-  "Zahlen in der Auswahl summieren": "Sum numbers in selection"
+  "Zahlen in der Auswahl summieren": "Sum numbers in selection",
+  "Dieser Tab hat noch keine Datei zum Vergleichen.": "This tab has no file to compare with yet.",
+  "{name} (gespeichert)": "{name} (saved)",
+  "Git ist nicht installiert oder hier nicht verfügbar.": "Git isn't installed or isn't available here.",
+  "Diese Datei liegt in keinem Git-Repository.": "This file isn't in a Git repository.",
+  "Dieses Repository startet eigene Programme. UwUNotes liest es deshalb nicht.": "This repository runs programs of its own, so UwUNotes doesn't read it.",
+  "Diese Datei ist noch in keinem Commit.": "This file isn't in any commit yet.",
+  "Der Git-Stand ist zu groß zum Vergleichen.": "The committed version is too large to compare.",
+  "Git hat nicht rechtzeitig geantwortet.": "Git didn't answer in time.",
+  "Der Git-Stand ließ sich nicht lesen.": "Couldn't read the committed version.",
+  "{name} (Git)": "{name} (Git)",
+  "Vergleichen": "Compare",
+  "Vergleicht den aktuellen Tab mit der gespeicherten Datei oder mit dem letzten Git-Stand.": "Compares the current tab with the saved file or with the last Git commit.",
+  "Mit gespeicherter Datei vergleichen": "Compare with the saved file",
+  "Mit letztem Git-Stand vergleichen": "Compare with the last Git commit"
 }

@@ -24,6 +24,7 @@
 import {
   asApiError,
   dropDraft,
+  fileStatus,
   loadSession,
   readDraft,
   readTextFile,
@@ -48,10 +49,12 @@ import {
   subscribeText,
   type DocId,
 } from './documents';
+import { isCompareReference } from './compare';
 import { bookmarksForSession, restoreBookmarks, sanitizeBookmarkLines } from './bookmarks';
 import { describeApiError, newFile } from './files';
 import { sanitizeTabColor } from './tabs';
 import { t } from './i18n';
+import { isLargeSize, openLargeFile } from './large-files';
 import { newPaneId, paneIds, sanitizeLayout, type LayoutNode, type PaneId } from './layout';
 import { previewForSession, setPreviewOpen } from './preview';
 import { emitNyu } from './nyu-events';
@@ -316,6 +319,8 @@ async function restoreDocument(
   }
 
   try {
+    const size = (await fileStatus(entry.path).catch(() => null))?.size ?? 0;
+    if (isLargeSize(size)) return await openLargeFile(entry.path, entry.name, entry.docId);
     const file = await readTextFile(entry.path);
     const id = openLoadedFile(file, entry.name, entry.docId);
     if (entry.language) patchMeta(id, { languageOverride: entry.language });
@@ -522,6 +527,8 @@ async function persistOnce(): Promise<boolean> {
 
   for (const doc of allDocs()) {
     const meta = doc.meta;
+    // Would come back as an empty untitled tab; the rebuild drops its pane entry.
+    if (isCompareReference(meta.id) && !meta.dirty) continue;
     documents.push({
       docId: meta.id,
       path: meta.path,

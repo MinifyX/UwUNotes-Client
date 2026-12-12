@@ -41,6 +41,15 @@ behaviour has one list, one switch, and one place where a mistake is caught.
   `…`. Anything that needs more than one question or one text field is a
   feature, not a plugin.
 
+  The one exception is a command that cannot work without a form — a list of
+  rows to fill in, say. Such a command opens a dialog the **app** owns: a
+  component in `components/` built on `Modal.tsx`, a name in the
+  `DialogName` slot of `lib/commands.ts` and one line in `App.tsx`, with the
+  logic in `lib/`. Mehrfach-Ersetzen
+  ([`multi-replace.ts`](../apps/desktop/src/editor/extensions/multi-replace.ts))
+  does this. The plugin still only contributes the command; switching it off
+  removes the way in.
+
 ## The shape
 
 ```ts
@@ -226,6 +235,22 @@ something the user asked for by name, at a moment they chose.
 
 `view.focus()` at the end, because the palette took the keyboard and nothing
 gives it back on its own.
+
+## When a command needs a file or a view
+
+The rules above bend in one direction only: a command may call into the app.
+[`compare-tools.ts`](../apps/desktop/src/editor/extensions/compare-tools.ts)
+(**Vergleichen**) compares the current tab with its file on disk or with the
+last git commit. It reads through `lib/api.ts` (`readTextFile`, and
+`gitHeadText`, a small read-only command in `src-tauri/src/git.rs` with a
+timeout and a size cap), and it shows the result with
+`compareWithText()` from `lib/compare.ts`, which opens the other text as a tab
+and runs the comparison the View menu already has — compare bar, F8 and all.
+
+So the plugin still draws nothing. When a plugin seems to need a panel or a
+dialog, the panel belongs to the app, in `lib/` and `components/`, with a
+function the command calls; the plugin stays a switch and a few commands.
+Errors are toasts with a sentence, as for Base64.
 
 ## Enabling, and where the switch lives
 

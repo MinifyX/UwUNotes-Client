@@ -18,17 +18,26 @@
  * where they would go, and both sides meet again at the next line they share.
  */
 
-import { Chunk } from '@codemirror/merge';
+import type { Chunk } from '@codemirror/merge';
 import type { StateEffect, Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useSyncExternalStore } from 'react';
 import { setDiffChangeHandler, setDiffEffect, type CompareSide } from '../editor/compare';
-import { getDoc, getMeta, setDocState, subscribeDocuments, type DocId } from './documents';
+import { resolveLanguage } from '../editor/languages';
+import { getDoc, getMeta, openDoc, setDocState, subscribeDocuments, type DocId } from './documents';
 import { t } from './i18n';
 import { paneIds, type PaneId } from './layout';
 import { toast } from './toast';
 import { viewFor } from './views';
-import { arrangeColumns, getWorkspace, subscribeWorkspace } from './workspace';
+import {
+  arrangeColumns,
+  closeTab,
+  getWorkspace,
+  moveTabToPane,
+  paneOf,
+  showDoc,
+  subscribeWorkspace,
+} from './workspace';
 
 export type CompareState = {
   readonly active: boolean;
@@ -40,6 +49,8 @@ export type CompareState = {
   readonly syncScroll: boolean;
   /** The diff gave up on detail somewhere, because the files were too different. */
   readonly coarse: boolean;
+  /** 1-based: the difference the last jump landed on, for "3 of 12". `null` before the first jump. */
+  readonly current: number | null;
 };
 
 const IDLE: CompareState = {
@@ -49,6 +60,7 @@ const IDLE: CompareState = {
   differences: null,
   syncScroll: true,
   coarse: false,
+  current: null,
 };
 
 /** After the last keystroke, before the diff is worked out again. */
@@ -58,6 +70,9 @@ const DIFF_BUDGET_MS = 400;
 
 let state: CompareState = IDLE;
 let chunks: readonly Chunk[] = [];
+// The diff engine, fetched the first time a comparison starts rather than at
+// start-up: most sessions never compare anything.
+let merge: typeof import('@codemirror/merge') | null = null;
 /** Which document holds which side's decorations right now, to clear them later. */
 const decorated = new Map<DocId, CompareSide>();
 let pending: ReturnType<typeof setTimeout> | null = null;
@@ -117,17 +132,22 @@ function docIn(pane: PaneId | null): DocId | null {
  * side stays empty and the user is told to put something there; the
  * comparison is already running and colours in the moment they do.
  */
-export function startCompare(): void {
-  if (paneIds(getWorkspace().layout).length < 2) arrangeColumns(2);
-  const pair = comparePair();
+export function startCompare(pair?: [PaneId, PaneId]): void {
+  if (!pair && paneIds(getWorkspace().layout).length < 2) arrangeColumns(2);
+  pair ??= comparePair() ?? undefined;
   if (!pair) return;
   const [left, right] = pair;
-  commit({ ...state, active: true, left, right, differences: null, coarse: false });
+  commit({ ...state, active: true, left, right, differences: null, coarse: false, current: null });
   if (!docIn(left) || !docIn(right)) {
     toast('info', t('Öffne im zweiten Bereich die Datei, mit der verglichen werden soll.'));
   }
   watch();
-  schedule(0);
+  if (merge) schedule(0);
+  else
+    void import('@codemirror/merge').then((loaded) => {
+      merge = loaded;
+      schedule(0);
+    });
 }
 
 export function stopCompare(): void {
@@ -195,7 +215,7 @@ function schedule(delay: number) {
 }
 
 function recompute() {
-  if (!state.active) return;
+  if (!state.active || !merge) return;
   const leftDoc = docIn(state.left);
   const rightDoc = docIn(state.right);
   const a = leftDoc ? getDoc(leftDoc)?.state.doc : undefined;
@@ -211,7 +231,9 @@ function recompute() {
     last = { a: null, b: null, left: null, right: null };
     if (leftDoc) clearDoc(leftDoc);
     if (rightDoc) clearDoc(rightDoc);
-    if (state.differences !== null) commit({ ...state, differences: null, coarse: false });
+    if (state.differences !== null) {
+      commit({ ...state, differences: null, coarse: false, current: null });
+    }
     return;
   }
 
@@ -221,12 +243,13 @@ function recompute() {
   if (last.a === a && last.b === b && last.left === leftDoc && last.right === rightDoc) return;
   last = { a, b, left: leftDoc, right: rightDoc };
 
-  chunks = Chunk.build(a, b, { scanLimit: 2000, timeout: DIFF_BUDGET_MS });
+  chunks = merge.Chunk.build(a, b, { scanLimit: 2000, timeout: DIFF_BUDGET_MS });
   decorate(leftDoc, 'a');
   decorate(rightDoc, 'b');
   const coarse = chunks.some((chunk) => !chunk.precise);
   if (state.differences !== chunks.length || state.coarse !== coarse) {
-    commit({ ...state, differences: chunks.length, coarse });
+    // Another count means other blocks: "3 of 12" would point at the wrong one.
+    commit({ ...state, differences: chunks.length, coarse, current: null });
   }
 }
 
@@ -380,21 +403,82 @@ export function gotoDifference(back = false): void {
     Math.min(view.state.doc.length, side === 'a' ? chunk.fromA : chunk.fromB),
   );
   const lines = starts.map((pos) => view.state.doc.lineAt(pos).number);
-  let index = back
-    ? lines
-        .map((line, i) => (line < caretLine ? i : -1))
-        .filter((i) => i >= 0)
-        .pop()
-    : lines.findIndex((line) => line > caretLine);
-  // Wrap around, the way find does.
-  if (index === undefined || index < 0) index = back ? lines.length - 1 : 0;
+  const index = nextDifferenceIndex(lines, caretLine, back);
   const pos = starts[index]!;
+  if (state.current !== index + 1) commit({ ...state, current: index + 1 });
   view.dispatch({
     selection: { anchor: pos },
     effects: EditorView.scrollIntoView(pos, { y: 'center' }),
   });
   view.focus();
 }
+
+/**
+ * Which block a jump lands on: the first starting below the caret's line, or
+ * the last starting above it, wrapping around the way find does.
+ */
+export function nextDifferenceIndex(
+  lines: readonly number[],
+  caretLine: number,
+  back: boolean,
+): number {
+  if (back) {
+    for (let i = lines.length - 1; i >= 0; i -= 1) if (lines[i]! < caretLine) return i;
+    return lines.length - 1;
+  }
+  const index = lines.findIndex((line) => line > caretLine);
+  return index < 0 ? 0 : index;
+}
+
+/* ── Against a text that is not open ───────────────────── */
+
+/** The reference tab opened by {@link compareWithText}, closed again when the comparison ends. */
+let reference: DocId | null = null;
+
+/**
+ * Compares the document `doc` with `text` — the file on disk, the last commit
+ * — by opening `text` as a tab of its own on the left and `doc` on the right,
+ * so what changed since then is green, like in every diff tool.
+ *
+ * The reference tab has no path and starts clean, so closing it asks nothing
+ * and leaves no draft. Ending the comparison closes it too, unless it was
+ * typed in.
+ */
+export function compareWithText(doc: DocId, text: string, name: string): void {
+  const meta = getMeta(doc);
+  if (!meta) return;
+  if (paneIds(getWorkspace().layout).length < 2) arrangeColumns(2);
+  const pair = comparePair();
+  if (!pair) return;
+  const [left, right] = pair;
+  const ref = openDoc({
+    path: null,
+    name,
+    text,
+    languageOverride: resolveLanguage(meta)?.id ?? null,
+  });
+  showDoc(ref, left);
+  if (paneOf(doc) === right) showDoc(doc);
+  else moveTabToPane(doc, right);
+  forgetReference();
+  reference = ref;
+  startCompare([left, right]);
+}
+
+/** The reference tab of a running comparison: the session leaves it out, unless it was typed in. */
+export function isCompareReference(id: DocId): boolean {
+  return id === reference;
+}
+
+function forgetReference() {
+  const ref = reference;
+  reference = null;
+  if (ref && getMeta(ref) && !getMeta(ref)!.dirty) closeTab(ref);
+}
+
+subscribeCompare(() => {
+  if (!state.active) forgetReference();
+});
 
 /** For the compare bar: `left.txt ↔ right.txt`. */
 export function compareNames(): { left: string | null; right: string | null } {

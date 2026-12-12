@@ -20,9 +20,10 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function fresh() {
+async function fresh(nyuMode: 'normal' | 'quiet' = 'normal') {
   vi.resetModules();
   window.localStorage.clear();
+  (await import('./settings')).updateSettings({ nyuMode });
   const nyu = await import('./nyu');
   const events = await import('./nyu-events');
   const life = await import('./nyu-life');
@@ -52,6 +53,18 @@ describe('achievement notices', () => {
     expect(shown[0]?.[1]).toMatch(/Spooky season/);
     // Brief: it goes by itself, like any good news.
     expect(shown[0]?.[3]).toEqual({ brief: true });
+    stop();
+  });
+
+  it('stay away in the quiet mode, while the progress still counts', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    vi.setSystemTime(new Date(2026, 9, 2, 10, 0));
+    const { nyu, toast } = await fresh('quiet');
+    const stop = nyu.startNyu();
+    await vi.advanceTimersByTimeAsync(nyu.NOTICE_GATHER_MS + 100);
+    expect(notices(toast)).toHaveLength(0);
+    const { getProgress } = await import('./nyu-progress');
+    expect(Object.keys(getProgress().achievements).length).toBeGreaterThan(0);
     stop();
   });
 
