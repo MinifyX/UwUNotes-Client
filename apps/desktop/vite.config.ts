@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 // Tauri drives the dev server, so the port is fixed and failures must be loud:
@@ -17,6 +18,19 @@ export default defineConfig({
       ignored: ['**/src-tauri/**', '**/target/**'],
     },
   },
+  resolve: {
+    alias: [
+      // The dictionary packages only export a Node loader that reads its files
+      // with `fs`; the spell checker's worker imports the files themselves.
+      {
+        find: /^dictionary-(de|en)\/(index\.(?:aff|dic))/,
+        replacement: fileURLToPath(new URL('./node_modules/dictionary-$1/$2', import.meta.url)),
+      },
+    ],
+  },
+  // ES workers, so the spell checker's worker can import each dictionary as
+  // its own chunk on demand.
+  worker: { format: 'es' },
   build: {
     target: 'chrome110',
     // Source maps would be packed into the release binary for nothing: the

@@ -60,6 +60,7 @@ import { TitleBar } from './components/TitleBar';
 import { Toasts } from './components/Toasts';
 import { UpdateHint } from './components/UpdateHint';
 import { PromptHost } from './components/PromptHost';
+import { SpellMenuHost } from './components/SpellMenu';
 import { Nyu } from './components/nyu/Nyu';
 import { ZenEdge, ZenHint } from './components/Zen';
 import { hatParts } from './components/nyu/hats';
@@ -213,6 +214,7 @@ export function App() {
         <NyuCameos />
         <Toasts />
         <PromptHost />
+        <SpellMenuHost />
 
         {dialog === 'palette' ? <CommandPalette /> : null}
         {dialog === 'gotoLine' ? <GoToLine /> : null}

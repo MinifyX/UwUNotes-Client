@@ -33,5 +33,21 @@
   "„,“ oder „]“ erwartet": "Expected “,” or “]”",
   "Text nach dem Ende des JSON": "Text after the end of the JSON",
   "Unerwartetes Ende": "Unexpected end",
-  "Wert erwartet": "Expected a value"
+  "Wert erwartet": "Expected a value",
+  "Rechtschreibprüfung": "Spell check",
+  "Unterstreicht falsch geschriebene Wörter auf Deutsch oder Englisch, mit Vorschlägen per Rechtsklick. Prüft nur auf diesem Gerät; in Code nur Kommentare und Texte.": "Underlines misspelt words in German or English, with suggestions on right-click. Checks on this device only; in code only comments and strings.",
+  "Rechtschreibvorschläge für das Wort am Cursor": "Spelling suggestions for the word at the cursor",
+  "Rechtschreibprüfung in diesem Tab ein/aus": "Spell check in this tab on/off",
+  "Rechtschreibung: Deutsch": "Spelling: German",
+  "Rechtschreibung: Englisch (USA)": "Spelling: English (US)",
+  "Rechtschreibprüfung in diesem Tab aus.": "Spell check off in this tab.",
+  "Rechtschreibprüfung in diesem Tab an.": "Spell check on in this tab.",
+  "Am Cursor steht kein falsch geschriebenes Wort.": "There is no misspelt word at the cursor.",
+  "Das Wörterbuch konnte nicht geladen werden.": "The dictionary could not be loaded.",
+  "Suche Vorschläge …": "Looking for suggestions …",
+  "Keine Vorschläge": "No suggestions",
+  "„{word}“ zum Wörterbuch hinzufügen": "Add “{word}” to the dictionary",
+  "Ignorieren": "Ignore",
+  "Rechtschreibvorschläge": "Spelling suggestions",
+  "Wörterbücher und ihre Urheber": "Dictionaries and their authors"
 }

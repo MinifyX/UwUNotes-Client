@@ -34,6 +34,7 @@ import { toast } from '../../lib/toast';
 import { activeView } from '../../lib/views';
 import { registerDataTools } from './data-tools';
 import { registerPlugin } from './registry';
+import { registerSpellcheck } from './spellcheck';
 import { registerTaskLists } from './task-lists';
 
 /* ── Trailing whitespace ───────────────────────────────── */
@@ -540,4 +541,5 @@ export function registerBuiltinPlugins(): void {
 
   registerDataTools();
   registerTaskLists();
+  registerSpellcheck();
 }

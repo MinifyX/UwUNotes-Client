@@ -35,6 +35,17 @@ behaviour has one list, one switch, and one place where a mistake is caught.
   each switched-on plugin gets a submenu with its commands, like in Notepad++.
   A user who has never read this file still knows where to look.
 
+  The one exception so far is the spell checker
+  ([`spellcheck.ts`](../apps/desktop/src/editor/extensions/spellcheck.ts)),
+  whose suggestions need a menu at the word. It does not render anything
+  itself: it publishes what the menu should show, and an app-owned host
+  ([`SpellMenu.tsx`](../apps/desktop/src/components/SpellMenu.tsx), mounted in
+  `App.tsx` next to `PromptHost`) draws it with the app's `ContextMenu`. A
+  plugin that really needs a surface follows that pattern: a small store in
+  the plugin, a host component in `components/` built from existing pieces.
+  Heavy work (the dictionaries) goes in a Web Worker that is only created on
+  first use, so a switched-off plugin costs nothing at start-up.
+
 ## The shape
 
 ```ts
