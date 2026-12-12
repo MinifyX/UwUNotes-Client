@@ -162,6 +162,8 @@ pub fn run() {
             files::join_path,
             files::hash_text,
             files::hash_file,
+            files::read_bytes,
+            files::encode_text,
             large::large_open,
             large::large_index,
             large::large_lines,

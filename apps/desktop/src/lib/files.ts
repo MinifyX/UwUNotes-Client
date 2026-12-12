@@ -86,6 +86,8 @@ import {
   showDocNext,
 } from './workspace';
 import { applyDocLanguage } from '../editor/setup';
+import { hexViewEnabled } from '../editor/extensions/hex-view';
+import { openHexView } from './hex-view';
 import { Text, type ChangeSpec, type EditorState } from '@codemirror/state';
 
 /* ── Opening ───────────────────────────────────────────── */
@@ -143,7 +145,16 @@ async function openOnePath(path: string, pane?: PaneId): Promise<DocId | null> {
   }
 
   const file = await readTextFile(resolved.path).catch((error: unknown) => {
-    reportFileError(error, resolved.path);
+    // Too large for the editor is not too large to look at.
+    if (asApiError(error).kind === 'tooLarge' && hexViewEnabled()) {
+      toast('error', describeApiError(asApiError(error), resolved.path), {
+        label: t('Hex-Ansicht'),
+        run: () => openHexView(resolved),
+      });
+      playError();
+    } else {
+      reportFileError(error, resolved.path);
+    }
     return null;
   });
   if (!file) return null;
@@ -156,10 +167,14 @@ async function openOnePath(path: string, pane?: PaneId): Promise<DocId | null> {
         { name: resolved.name },
       ),
       [
+        ...(hexViewEnabled()
+          ? [{ id: 'hex', label: t('Hex-Ansicht'), tone: 'primary' as const }]
+          : []),
         { id: 'open', label: t('Trotzdem öffnen'), tone: 'danger' },
         { id: 'cancel', label: t('Abbrechen'), tone: 'quiet' },
       ],
     );
+    if (answer === 'hex') openHexView(resolved);
     if (answer !== 'open') return null;
   }
 

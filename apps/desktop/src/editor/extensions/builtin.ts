@@ -35,6 +35,7 @@ import { activeView } from '../../lib/views';
 import { registerColumnTools } from './columns';
 import { registerCompareTools } from './compare-tools';
 import { registerDataTools } from './data-tools';
+import { registerHexView } from './hex-view';
 import { registerMultiReplace } from './multi-replace';
 import { registerPlugin } from './registry';
 import { registerSpellcheck } from './spellcheck';
@@ -546,6 +547,7 @@ export function registerBuiltinPlugins(): void {
   registerColumnTools();
   registerMultiReplace();
   registerTaskLists();
+  registerHexView();
   registerSpellcheck();
   registerCompareTools();
 }
