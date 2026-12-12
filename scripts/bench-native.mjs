@@ -54,6 +54,8 @@ function once() {
         painted: Math.round(report.painted - spawned),
         exit: exited - spawned,
         memMB: Math.round(report.memory / 1024 / 1024),
+        // Optional marks from inside the app (`probe_mark`), same clock.
+        ...Object.fromEntries(Object.entries(report.marks ?? {}).map(([k, v]) => [k, Math.round(v - spawned)])),
       });
     });
   });
@@ -66,7 +68,8 @@ try {
   rmSync(work, { recursive: true, force: true });
 }
 
-const columns = ['main', 'painted', 'exit', 'memMB'];
+const marks = Object.keys(results[0]).filter((k) => !['main', 'painted', 'exit', 'memMB'].includes(k));
+const columns = ['main', ...marks, 'painted', 'exit', 'memMB'];
 const median = (values) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
 const row = (label, values) => `| ${label} | ${columns.map((c) => values[c]).join(' | ')} |`;
 const warm = results.slice(1);
