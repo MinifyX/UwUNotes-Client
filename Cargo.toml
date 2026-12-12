@@ -14,8 +14,12 @@ rust-version = "1.82"
 
 [workspace.dependencies]
 uwunotes-fs = { path = "crates/uwunotes-fs" }
+uwunotes-git = { path = "crates/uwunotes-git" }
 uwunotes-history = { path = "crates/uwunotes-history" }
+uwunotes-opened = { path = "crates/uwunotes-opened" }
+uwunotes-search = { path = "crates/uwunotes-search" }
 uwunotes-session = { path = "crates/uwunotes-session" }
+uwunotes-update = { path = "crates/uwunotes-update" }
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }

@@ -1,0 +1,12 @@
+[package]
+name = "uwunotes-opened"
+description = "Files the system asks the editor to open, waiting until the window is ready"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# For `file://` arguments. The same crate Tauri already builds, so nothing new.
+url = "2"
