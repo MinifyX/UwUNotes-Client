@@ -18,7 +18,7 @@
  * where they would go, and both sides meet again at the next line they share.
  */
 
-import { Chunk } from '@codemirror/merge';
+import type { Chunk } from '@codemirror/merge';
 import type { StateEffect, Text } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { useSyncExternalStore } from 'react';
@@ -58,6 +58,9 @@ const DIFF_BUDGET_MS = 400;
 
 let state: CompareState = IDLE;
 let chunks: readonly Chunk[] = [];
+// The diff engine, fetched the first time a comparison starts rather than at
+// start-up: most sessions never compare anything.
+let merge: typeof import('@codemirror/merge') | null = null;
 /** Which document holds which side's decorations right now, to clear them later. */
 const decorated = new Map<DocId, CompareSide>();
 let pending: ReturnType<typeof setTimeout> | null = null;
@@ -127,7 +130,12 @@ export function startCompare(): void {
     toast('info', t('Öffne im zweiten Bereich die Datei, mit der verglichen werden soll.'));
   }
   watch();
-  schedule(0);
+  if (merge) schedule(0);
+  else
+    void import('@codemirror/merge').then((loaded) => {
+      merge = loaded;
+      schedule(0);
+    });
 }
 
 export function stopCompare(): void {
@@ -195,7 +203,7 @@ function schedule(delay: number) {
 }
 
 function recompute() {
-  if (!state.active) return;
+  if (!state.active || !merge) return;
   const leftDoc = docIn(state.left);
   const rightDoc = docIn(state.right);
   const a = leftDoc ? getDoc(leftDoc)?.state.doc : undefined;
@@ -221,7 +229,7 @@ function recompute() {
   if (last.a === a && last.b === b && last.left === leftDoc && last.right === rightDoc) return;
   last = { a, b, left: leftDoc, right: rightDoc };
 
-  chunks = Chunk.build(a, b, { scanLimit: 2000, timeout: DIFF_BUDGET_MS });
+  chunks = merge.Chunk.build(a, b, { scanLimit: 2000, timeout: DIFF_BUDGET_MS });
   decorate(leftDoc, 'a');
   decorate(rightDoc, 'b');
   const coarse = chunks.some((chunk) => !chunk.precise);
