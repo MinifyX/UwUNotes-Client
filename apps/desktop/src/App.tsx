@@ -57,6 +57,7 @@ import { TitleBar } from './components/TitleBar';
 import { Toasts } from './components/Toasts';
 import { UpdateHint } from './components/UpdateHint';
 import { PromptHost } from './components/PromptHost';
+import { SpellMenuHost } from './components/SpellMenu';
 import { Nyu } from './components/nyu/Nyu';
 import { ZenEdge, ZenHint } from './components/Zen';
 import { hatParts } from './components/nyu/hats';
@@ -81,6 +82,9 @@ const SearchPanel = lazy(() =>
 );
 const HexDialog = lazy(() =>
   import('./components/HexDialog').then((m) => ({ default: m.HexDialog })),
+);
+const MultiReplaceDialog = lazy(() =>
+  import('./components/MultiReplaceDialog').then((m) => ({ default: m.MultiReplaceDialog })),
 );
 const SettingsDialog = lazy(() =>
   import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })),
@@ -245,6 +249,7 @@ export function App() {
         </Suspense>
         <Toasts />
         <PromptHost />
+        <SpellMenuHost />
 
         {dialog === 'gotoLine' ? <GoToLine /> : null}
         <Suspense fallback={null}>
@@ -254,6 +259,7 @@ export function App() {
           {dialog === 'about' ? <AboutDialog /> : null}
           {dialog === 'hash' ? <HashDialog /> : null}
           {dialog === 'hex' ? <HexDialog /> : null}
+          {dialog === 'multiReplace' ? <MultiReplaceDialog /> : null}
           {dialog === 'nyu' ? <NyuDialog /> : null}
         </Suspense>
       </div>

@@ -32,9 +32,13 @@ import {
 import { locale, N_, t } from '../../lib/i18n';
 import { toast } from '../../lib/toast';
 import { activeView } from '../../lib/views';
+import { registerColumnTools } from './columns';
+import { registerCompareTools } from './compare-tools';
 import { registerDataTools } from './data-tools';
 import { registerHexView } from './hex-view';
+import { registerMultiReplace } from './multi-replace';
 import { registerPlugin } from './registry';
+import { registerSpellcheck } from './spellcheck';
 import { registerTaskLists } from './task-lists';
 
 /* ── Trailing whitespace ───────────────────────────────── */
@@ -540,6 +544,10 @@ export function registerBuiltinPlugins(): void {
   });
 
   registerDataTools();
+  registerColumnTools();
+  registerMultiReplace();
   registerTaskLists();
   registerHexView();
+  registerSpellcheck();
+  registerCompareTools();
 }

@@ -601,6 +601,14 @@ export type GitHunk = {
 /** `null` when the file is untracked, unchanged, or not in a repository at all. */
 export const gitFileDiff = (path: string) => invoke<GitHunk[] | null>('git_file_diff', { path });
 
+/** Why there is no committed text; the rejection value of {@link gitHeadText}. */
+export type GitHeadError =
+  'no-git' | 'no-repository' | 'unsafe' | 'not-committed' | 'too-large' | 'timeout' | 'failed';
+
+/** The file as of the last commit, decoded as `encoding`. Rejects with a {@link GitHeadError}. */
+export const gitHeadText = (path: string, encoding: string) =>
+  invoke<string>('git_head_text', { path, encoding });
+
 /* ── System ────────────────────────────────────────────── */
 
 export type AppInfo = { version: string; platform: string; configDir: string };

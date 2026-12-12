@@ -34,6 +34,32 @@ behaviour has one list, one switch, and one place where a mistake is caught.
   it: the editor surface, the command palette, and the **Plugins** menu, where
   each switched-on plugin gets a submenu with its commands, like in Notepad++.
   A user who has never read this file still knows where to look.
+  A command that needs an answer before it can run asks through
+  `ask()`/`askText()` in [`lib/prompt.ts`](../apps/desktop/src/lib/prompt.ts),
+  the app's own dialog, and reports back with a toast — the column tools ask
+  which delimiter to align on this way. Label such a command with a trailing
+  `…`. Anything that needs more than one question or one text field is a
+  feature, not a plugin.
+
+  The one exception is a command that cannot work without a form — a list of
+  rows to fill in, say. Such a command opens a dialog the **app** owns: a
+  component in `components/` built on `Modal.tsx`, a name in the
+  `DialogName` slot of `lib/commands.ts` and one line in `App.tsx`, with the
+  logic in `lib/`. Mehrfach-Ersetzen
+  ([`multi-replace.ts`](../apps/desktop/src/editor/extensions/multi-replace.ts))
+  does this. The plugin still only contributes the command; switching it off
+  removes the way in.
+
+  The one exception so far is the spell checker
+  ([`spellcheck.ts`](../apps/desktop/src/editor/extensions/spellcheck.ts)),
+  whose suggestions need a menu at the word. It does not render anything
+  itself: it publishes what the menu should show, and an app-owned host
+  ([`SpellMenu.tsx`](../apps/desktop/src/components/SpellMenu.tsx), mounted in
+  `App.tsx` next to `PromptHost`) draws it with the app's `ContextMenu`. A
+  plugin that really needs a surface follows that pattern: a small store in
+  the plugin, a host component in `components/` built from existing pieces.
+  Heavy work (the dictionaries) goes in a Web Worker that is only created on
+  first use, so a switched-off plugin costs nothing at start-up.
 
 ## The shape
 
@@ -237,6 +263,22 @@ it. Instead the window is ordinary app UI and the plugin is only its switch:
 [`hex-view.ts`](../apps/desktop/src/editor/extensions/hex-view.ts) is the
 example: `components/HexDialog.tsx` is the window, `lib/hex-view.ts` reads the
 bytes, and the plugin decides whether binary and oversized files offer it.
+
+## When a command needs a file or a view
+
+The rules above bend in one direction only: a command may call into the app.
+[`compare-tools.ts`](../apps/desktop/src/editor/extensions/compare-tools.ts)
+(**Vergleichen**) compares the current tab with its file on disk or with the
+last git commit. It reads through `lib/api.ts` (`readTextFile`, and
+`gitHeadText`, a small read-only command in `src-tauri/src/git.rs` with a
+timeout and a size cap), and it shows the result with
+`compareWithText()` from `lib/compare.ts`, which opens the other text as a tab
+and runs the comparison the View menu already has — compare bar, F8 and all.
+
+So the plugin still draws nothing. When a plugin seems to need a panel or a
+dialog, the panel belongs to the app, in `lib/` and `components/`, with a
+function the command calls; the plugin stays a switch and a few commands.
+Errors are toasts with a sentence, as for Base64.
 
 ## Enabling, and where the switch lives
 

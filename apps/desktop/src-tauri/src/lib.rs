@@ -196,6 +196,7 @@ pub fn run() {
             session::empty_trash,
             git::git_statuses,
             git::git_file_diff,
+            git::git_head_text,
             system::app_info,
             system::open_external,
             system::reveal_in_file_manager,
