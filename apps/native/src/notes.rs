@@ -624,9 +624,10 @@ impl Notes {
     /// After the first frame with the file in it: report and quit.
     fn report_once(&mut self, window: &mut Window) {
         let Some((probe, main_ms)) = self.probe.take() else { return };
+        crate::probe_mark("render");
         window.on_next_frame(move |_, cx| {
             let memory = memory_stats::memory_stats().map_or(0, |m| m.physical_mem);
-            let line = serde_json::json!({ "main": main_ms, "painted": crate::now_ms(), "memory": memory });
+            let line = serde_json::json!({ "main": main_ms, "painted": crate::now_ms(), "memory": memory, "marks": crate::probe_marks() });
             let _ = std::fs::write(probe, format!("{line}\n"));
             cx.quit();
         });

@@ -27,6 +27,20 @@ use crate::menus::{Quit, SetAppearance, SetNyu, ToggleLineNumbers, ToggleSoftWra
 use crate::notes::Notes;
 use crate::settings::AppSettings;
 
+/// Named moments of the start, written with the probe report.
+static MARKS: std::sync::Mutex<Vec<(&str, f64)>> = std::sync::Mutex::new(Vec::new());
+
+pub fn probe_mark(name: &'static str) {
+    if let Ok(mut marks) = MARKS.lock() {
+        marks.push((name, now_ms()));
+    }
+}
+
+pub fn probe_marks() -> serde_json::Value {
+    let marks = MARKS.lock().map(|m| m.clone()).unwrap_or_default();
+    serde_json::Value::Object(marks.into_iter().map(|(k, v)| (k.to_owned(), v.into())).collect())
+}
+
 pub fn now_ms() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -68,10 +82,13 @@ fn main() {
         let paths = uwunotes_opened::paths_from_args(std::iter::once(String::new()).chain(urls), &cwd);
         sender.send_blocking(paths).ok();
     });
+    probe_mark("loaded");
     app.run(move |cx| {
+        probe_mark("app");
         gpui_kit::init(cx);
         // UwUSuite theme, fonts and the kit's widgets in UwU colours.
         uwu_gpui::init(cx);
+        probe_mark("uwu");
         cx.set_global(settings);
         menus::bind_keys(cx);
         plugins::bind_keys(cx);
@@ -86,9 +103,11 @@ fn main() {
             ..Default::default()
         };
         gpui_kit::open_window(options, cx, move |window, cx| {
+            probe_mark("window");
             let notes = cx.new(|cx| Notes::new(store, restored, paths, inbox, probe, window, cx));
             // Closing the window ends the app: there is nothing to ask, every
             // tab is already safe, and nothing should stay in the background.
+            probe_mark("built");
             window.on_window_should_close(cx, |_, cx| {
                 cx.quit();
                 true

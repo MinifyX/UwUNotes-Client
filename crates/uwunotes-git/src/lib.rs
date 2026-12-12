@@ -541,7 +541,9 @@ impl HeadError {
         match self {
             Self::NoGit => "Git ist nicht installiert oder hier nicht verfügbar.",
             Self::NoRepository => "Diese Datei liegt in keinem Git-Repository.",
-            Self::Unsafe => "Dieses Repository startet eigene Programme. UwUNotes liest es deshalb nicht.",
+            Self::Unsafe => {
+                "Dieses Repository startet eigene Programme. UwUNotes liest es deshalb nicht."
+            }
             Self::NotCommitted => "Diese Datei ist noch in keinem Commit.",
             Self::TooLarge => "Der Git-Stand ist zu groß zum Vergleichen.",
             Self::Timeout => "Git hat nicht rechtzeitig geantwortet.",
@@ -555,7 +557,10 @@ impl HeadError {
 pub fn head_bytes(file: &Path, limit: usize, timeout: Duration) -> Result<Vec<u8>, HeadError> {
     let program = git_program().ok_or(HeadError::NoGit)?;
     let folder = file.parent().ok_or(HeadError::NoRepository)?;
-    let name = file.file_name().and_then(|name| name.to_str()).ok_or(HeadError::Failed)?;
+    let name = file
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or(HeadError::Failed)?;
     if git(folder, &["rev-parse", "--git-dir"]).is_none() {
         return Err(HeadError::NoRepository);
     }
@@ -589,7 +594,11 @@ pub fn head_bytes(file: &Path, limit: usize, timeout: Duration) -> Result<Vec<u8
 /// after `timeout`, killing the process either way. A non-zero exit is
 /// [`HeadError::NotCommitted`], the only way `cat-file` fails once the
 /// repository has been found.
-fn run_bounded(mut command: Command, limit: usize, timeout: Duration) -> Result<Vec<u8>, HeadError> {
+fn run_bounded(
+    mut command: Command,
+    limit: usize,
+    timeout: Duration,
+) -> Result<Vec<u8>, HeadError> {
     use std::io::Read as _;
 
     let mut child = command.spawn().map_err(|_| HeadError::Failed)?;
