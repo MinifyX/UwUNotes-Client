@@ -16,8 +16,18 @@ path = "src/main.rs"
 # Pinned exactly: GPUI is pre-1.0 and changes with Zed. Updates are deliberate.
 gpui-kit = { version = "=0.13.0", features = ["tree-sitter-html", "tree-sitter-css", "tree-sitter-javascript"] }
 uwunotes-fs = { path = "../../crates/uwunotes-fs" }
+uwunotes-opened = { path = "../../crates/uwunotes-opened" }
+uwunotes-session = { path = "../../crates/uwunotes-session" }
+# Already in the tree through GPUI: the inbox for files from a second start,
+# and the system's data folder.
+async-channel = "2"
+dirs = "6"
 memory-stats = "1"
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
 
 [profile.release]
 lto = "thin"
