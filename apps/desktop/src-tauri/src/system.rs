@@ -62,6 +62,15 @@ const UPDATE_CHANNEL: &str = if cfg!(feature = "self-update") {
     "none"
 };
 
+/// Where Notepad++ keeps its settings, for "Aus Notepad++ übernehmen…":
+/// `%APPDATA%\Notepad++` when that folder exists. Anywhere else (a portable
+/// copy, Wine, another OS) the page asks the user to pick the folder.
+#[tauri::command]
+pub(crate) fn npp_config_dir() -> Option<String> {
+    let dir = PathBuf::from(std::env::var_os("APPDATA")?).join("Notepad++");
+    dir.is_dir().then(|| dir.to_string_lossy().into_owned())
+}
+
 /// Opens a link in the browser or the mail client. Nothing else leaves the app.
 #[tauri::command(async)]
 pub(crate) fn open_external(app: AppHandle, url: String) -> CommandResult<()> {

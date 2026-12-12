@@ -395,6 +395,20 @@ export function saveLastRecording(name: string): string {
   return macro.id;
 }
 
+/**
+ * Macros from elsewhere (the Notepad++ import), appended after the user's own.
+ * They go through the same sanitising as the store, so a key already held by
+ * a macro stays with it. Returns how many were taken.
+ */
+export function importMacros(list: readonly Omit<Macro, 'id'>[]): number {
+  const before = macros.length;
+  const incoming = list.map((macro, index) => ({ ...macro, id: `${newMacroId()}-${index}` }));
+  macros = sanitizeMacros([...macros, ...incoming]);
+  persist();
+  announce();
+  return macros.length - before;
+}
+
 export function renameMacro(id: string, name: string): void {
   const trimmed = name.trim().slice(0, MAX_NAME);
   if (!trimmed) return;

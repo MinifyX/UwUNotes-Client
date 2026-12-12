@@ -187,6 +187,7 @@ pub fn run() {
             system::reveal_in_file_manager,
             system::print_page,
             system::update_channel,
+            system::npp_config_dir,
             fonts::system_fonts,
             opened::take_opened_paths,
             #[cfg(feature = "self-update")]
