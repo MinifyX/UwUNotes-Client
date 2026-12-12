@@ -45,6 +45,7 @@ import { useWorkspace } from '../lib/workspace';
 import { NyuScene } from './nyu/scenes';
 import { Icon, ICONS } from '@uwusuite/design';
 import { SearchToggle } from './FindBar';
+import { PatternField, type PatternFieldHandle } from './PatternField';
 
 /** The line, with the part that matched marked up. */
 function MatchPreview({ match }: { match: SearchMatch }) {
@@ -113,7 +114,13 @@ export function SearchPanel() {
   const search = useProjectSearch();
   const workspace = useWorkspace();
   const queryField = useRef<HTMLInputElement>(null);
+  const simpleField = useRef<PatternFieldHandle>(null);
   const baseId = useId();
+  const focusQuery = () => {
+    queryField.current?.focus();
+    queryField.current?.select();
+    simpleField.current?.focus(true);
+  };
 
   // The command flips the `projectSearch` slot; the store takes that as "show
   // the panel" and gives the slot straight back, so the panel outlives the next
@@ -121,15 +128,13 @@ export function SearchPanel() {
   useEffect(() => {
     if (ui.dialog !== 'projectSearch') return;
     openProjectSearch();
-    queryField.current?.focus();
-    queryField.current?.select();
+    focusQuery();
   }, [ui.dialog]);
 
   const open = search.open;
   useEffect(() => {
     if (!open) return;
-    queryField.current?.focus();
-    queryField.current?.select();
+    focusQuery();
   }, [open]);
 
   if (!search.open) return null;
@@ -180,23 +185,36 @@ export function SearchPanel() {
 
       <form className="searchpanel-form" onSubmit={onSubmit}>
         <div className="searchpanel-field">
-          <input
-            ref={queryField}
-            className="searchpanel-input"
-            type="text"
-            value={search.query}
-            spellCheck={false}
-            autoComplete="off"
-            aria-label={t('Suchen nach')}
-            aria-invalid={search.error !== null || undefined}
-            placeholder={t('Suchen')}
-            onChange={(event) => updateProjectSearch({ query: event.target.value })}
-          />
+          {search.regex ? (
+            <input
+              ref={queryField}
+              className="searchpanel-input"
+              type="text"
+              value={search.query}
+              spellCheck={false}
+              autoComplete="off"
+              aria-label={t('Suchen nach')}
+              aria-invalid={search.error !== null || undefined}
+              placeholder={t('Suchen')}
+              onChange={(event) => updateProjectSearch({ query: event.target.value })}
+            />
+          ) : (
+            <PatternField
+              ref={simpleField}
+              kind="find"
+              value={search.query}
+              label={t('Suchen nach')}
+              placeholderText={t('Text oder { für Bausteine')}
+              invalid={search.error !== null}
+              onChange={(query) => updateProjectSearch({ query })}
+              onEnter={() => runProjectSearch()}
+            />
+          )}
           <div className="searchpanel-toggles">
             <SearchToggle
               className="searchpanel-toggle"
               glyph=".*"
-              label={t('Regulärer Ausdruck')}
+              label={t('Regulärer Ausdruck statt Bausteinen')}
               pressed={search.regex}
               onToggle={() => updateProjectSearch({ regex: !search.regex })}
             />
@@ -330,16 +348,28 @@ export function SearchPanel() {
         </div>
 
         <div className="searchpanel-replace">
-          <input
-            className="searchpanel-input"
-            type="text"
-            value={search.replacement}
-            spellCheck={false}
-            autoComplete="off"
-            aria-label={t('Ersetzen durch')}
-            placeholder={t('Ersetzen durch')}
-            onChange={(event) => updateProjectSearch({ replacement: event.target.value })}
-          />
+          {search.regex ? (
+            <input
+              className="searchpanel-input"
+              type="text"
+              value={search.replacement}
+              spellCheck={false}
+              autoComplete="off"
+              aria-label={t('Ersetzen durch')}
+              placeholder={t('Ersetzen durch')}
+              onChange={(event) => updateProjectSearch({ replacement: event.target.value })}
+            />
+          ) : (
+            <PatternField
+              kind="replace"
+              pattern={search.query}
+              value={search.replacement}
+              label={t('Ersetzen durch')}
+              placeholderText={t('Ersetzen durch')}
+              onChange={(replacement) => updateProjectSearch({ replacement })}
+              onEnter={() => undefined}
+            />
+          )}
           <button
             type="button"
             className="searchpanel-button"
