@@ -11,7 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use gpui_kit::component::input::{Editor, EditorState};
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::{Theme, ThemeMode, ThemeSet};
+use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _, Theme, ThemeMode, ThemeSet};
 use std::rc::Rc;
 use gpui_kit::*;
 use uwunotes_fs::read::{read_file, FileStamp};
@@ -223,7 +223,7 @@ fn main() {
         cx.set_menus(menus());
 
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::centered(size(px(1000.), px(700.)), cx)),
+            window_bounds: Some(WindowBounds::centered(None, size(px(1000.), px(700.)), cx)),
             ..Default::default()
         };
         gpui_kit::open_window(options, cx, move |window, cx| {
