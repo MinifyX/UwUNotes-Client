@@ -236,6 +236,29 @@ describe('Ctrl+Shift+T', () => {
     expect(documents.getMeta(back ?? '')?.dirty).toBe(true);
     expect(documents.docText(back ?? '')).toBe('on disk plus edit');
   });
+
+  it('brings a server tab back as a server tab', async () => {
+    const { files, documents, workspace } = await fresh();
+    const remote = {
+      hostId: 'h1',
+      hostName: 'web.test',
+      path: '/etc/nginx/nginx.conf',
+      sudo: true,
+      stamp: { mtimeMs: 1000, size: 3, sha256: 'ab' },
+    };
+    const id = documents.openDoc({ path: null, name: 'nginx.conf', text: 'old', remote });
+    workspace.showDoc(id);
+    type(documents, id, ' new');
+
+    await files.closeDocSafely(id);
+    await files.reopenClosedTab();
+
+    const back = documents.findByRemote('h1', '/etc/nginx/nginx.conf');
+    expect(back).not.toBeNull();
+    expect(documents.getMeta(back ?? '')?.remote).toEqual(remote);
+    expect(documents.getMeta(back ?? '')?.dirty).toBe(true);
+    expect(documents.docText(back ?? '')).toBe('old new');
+  });
 });
 
 describe('untitled notes', () => {

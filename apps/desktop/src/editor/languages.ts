@@ -27,7 +27,7 @@ import { python } from '@codemirror/lang-python';
 import { rust } from '@codemirror/lang-rust';
 import { languages as bundledLanguages } from '@codemirror/language-data';
 import type { Extension } from '@codemirror/state';
-import type { DocMeta } from '../lib/documents';
+import { isNote, type DocMeta } from '../lib/documents';
 import { ciscoIos } from './lang/cisco-ios';
 
 export type LanguageEntry = {
@@ -279,7 +279,7 @@ export function resolveLanguage(meta: DocMeta): LanguageEntry | null {
  * otherwise the file name. What the picker's "automatic" row shows.
  */
 export function automaticLanguage(meta: DocMeta): LanguageEntry | null {
-  if (meta.path === null && meta.detectedLanguage) {
+  if (isNote(meta) && meta.detectedLanguage) {
     const guessed = languageById(meta.detectedLanguage);
     if (guessed) return guessed;
   }

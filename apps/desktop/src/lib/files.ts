@@ -69,6 +69,7 @@ import {
   trashEntries,
 } from './notebook';
 import { ask, askText } from './prompt';
+import { reloadRemote, saveRemote } from './remote';
 import { getSettings, subscribeSettings, type Settings } from './settings';
 import { emitNyu } from './nyu-events';
 import { playError, playSaved } from './sound';
@@ -283,6 +284,12 @@ async function saveNow(id: DocId, mode: SaveMode): Promise<boolean> {
   const known = getMeta(id);
   if (!known) return false;
 
+  // A server tab uploads. "Save as" falls through and makes it a local file.
+  if (known.remote && !mode.saveAs) {
+    if (mode.silent) return false;
+    return saveRemote(id, applySaveFixups(id));
+  }
+
   let path = known.path;
   if (mode.saveAs || !path) {
     if (mode.silent) return false;
@@ -381,18 +388,7 @@ async function saveNow(id: DocId, mode: SaveMode): Promise<boolean> {
         // writing `&#8594;` and calling it a success, so nothing on disk has
         // changed yet and the choice is still the user's.
         if (mode.silent) return false;
-        const answer = await ask(
-          t('Zeichen passen nicht zur Kodierung'),
-          t(
-            '{name} wird als {encoding} gespeichert, und diese Kodierung kann nicht alle Zeichen im Text darstellen. Als UTF-8 bleibt alles erhalten; sonst werden die fehlenden Zeichen als „&#8594;“ geschrieben.',
-            { name: meta.name, encoding: encodingName(encoding) },
-          ),
-          [
-            { id: 'utf8', label: t('Als UTF-8 speichern'), tone: 'primary' },
-            { id: 'anyway', label: t('Trotzdem speichern'), tone: 'danger' },
-            { id: 'cancel', label: t('Abbrechen'), tone: 'quiet' },
-          ],
-        );
+        const answer = await askUnmappable(meta.name, encoding);
         if (answer === 'utf8') encoding = 'UTF-8';
         else if (answer === 'anyway') allowUnmappable = true;
         else return false;
@@ -429,6 +425,25 @@ async function saveNow(id: DocId, mode: SaveMode): Promise<boolean> {
     }
   }
   return false;
+}
+
+/**
+ * The encoding cannot write every character: `utf8`, `anyway` or `cancel`.
+ * Nothing has been written when this is asked.
+ */
+export function askUnmappable(name: string, encoding: EncodingLabel): Promise<string> {
+  return ask(
+    t('Zeichen passen nicht zur Kodierung'),
+    t(
+      '{name} wird als {encoding} gespeichert, und diese Kodierung kann nicht alle Zeichen im Text darstellen. Als UTF-8 bleibt alles erhalten; sonst werden die fehlenden Zeichen als „&#8594;“ geschrieben.',
+      { name, encoding: encodingName(encoding) },
+    ),
+    [
+      { id: 'utf8', label: t('Als UTF-8 speichern'), tone: 'primary' },
+      { id: 'anyway', label: t('Trotzdem speichern'), tone: 'danger' },
+      { id: 'cancel', label: t('Abbrechen'), tone: 'quiet' },
+    ],
+  );
 }
 
 /**
@@ -497,18 +512,7 @@ export async function saveCopyAs(id: DocId): Promise<boolean> {
         reportFileError(error, path);
         return false;
       }
-      const answer = await ask(
-        t('Zeichen passen nicht zur Kodierung'),
-        t(
-          '{name} wird als {encoding} gespeichert, und diese Kodierung kann nicht alle Zeichen im Text darstellen. Als UTF-8 bleibt alles erhalten; sonst werden die fehlenden Zeichen als „&#8594;“ geschrieben.',
-          { name: meta.name, encoding: encodingName(encoding) },
-        ),
-        [
-          { id: 'utf8', label: t('Als UTF-8 speichern'), tone: 'primary' },
-          { id: 'anyway', label: t('Trotzdem speichern'), tone: 'danger' },
-          { id: 'cancel', label: t('Abbrechen'), tone: 'quiet' },
-        ],
-      );
+      const answer = await askUnmappable(meta.name, encoding);
       if (answer === 'utf8') encoding = 'UTF-8';
       else if (answer === 'anyway') allowUnmappable = true;
       else return false;
@@ -540,6 +544,10 @@ export function isPlainFileName(name: string): boolean {
 export async function renameDoc(id: DocId): Promise<boolean> {
   const meta = getMeta(id);
   if (!meta) return false;
+  if (meta.remote) {
+    toast('error', t('Dateien auf Servern lassen sich hier nicht umbenennen.'));
+    return false;
+  }
   if (!meta.path) return saveDoc(id, true);
 
   const name = await askText(t('Datei umbenennen'), meta.path, {
@@ -583,7 +591,7 @@ export async function renameDoc(id: DocId): Promise<boolean> {
  * title as a file name, with `.md` when it is markdown and `.txt` otherwise.
  */
 function suggestedNameFor(meta: DocMeta): string {
-  if (meta.path) return meta.name;
+  if (meta.path || meta.remote) return meta.name;
   const fallback = meta.untitled === null ? meta.name : t('Neu {n}', { n: meta.untitled });
   return suggestedFileName(meta.name, meta.languageOverride, fallback);
 }
@@ -738,9 +746,10 @@ export async function reopenClosedTab(): Promise<void> {
 
 export async function reloadDoc(id: DocId): Promise<void> {
   const meta = getMeta(id);
-  if (!meta?.path) return;
+  if (!meta?.path && !meta?.remote) return;
   if (meta.dirty && !(await confirmDiscard(meta))) return;
-  await reloadFromDisk(id);
+  if (meta.remote) await reloadRemote(id);
+  else await reloadFromDisk(id);
 }
 
 /**
@@ -868,14 +877,15 @@ export async function checkDiskChanges(): Promise<void> {
  */
 export async function reopenWithEncoding(id: DocId, encoding: string): Promise<void> {
   const meta = getMeta(id);
-  if (!meta?.path) return;
+  if (!meta?.path && !meta?.remote) return;
   if (meta.dirty && !(await confirmDiscard(meta))) return;
-  await reloadFromDisk(id, encoding);
+  if (meta.remote) await reloadRemote(id, encoding);
+  else await reloadFromDisk(id, encoding);
 }
 
-async function promptReopenEncoding(id: DocId): Promise<void> {
+export async function promptReopenEncoding(id: DocId): Promise<void> {
   const meta = getMeta(id);
-  if (!meta?.path) return;
+  if (!meta?.path && !meta?.remote) return;
   const answer = await ask(meta.name, t('Mit welcher Kodierung neu öffnen?'), [
     ...COMMON_ENCODINGS.map((label) => ({ id: label, label: encodingName(label) })),
     { id: 'cancel', label: t('Abbrechen'), tone: 'quiet' as const },

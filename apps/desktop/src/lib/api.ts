@@ -168,6 +168,123 @@ export const pathInfo = (path: string) => invoke<PathInfo>('path_info', { path }
 /** Joins with the platform's separator, so the page never guesses the slash. */
 export const joinPath = (base: string, name: string) => invoke<string>('join_path', { base, name });
 
+/* ── Files on servers (SFTP) ───────────────────────────── */
+
+/*
+ * The contract is `docs/remote-files.md`. Logins and servers come from
+ * UwULock (the same `ssh` space UwUSSH reads); `lib/remote.ts` holds the
+ * questions around these calls.
+ */
+
+export type RemoteStatus = {
+  /** `false` in a build without the feature (Mac App Store). */
+  available: boolean;
+  signedIn: boolean;
+  serverUrl: string | null;
+  email: string | null;
+  /** The UwULock session ran out: the server list no longer updates. */
+  sessionEnded: boolean;
+  lastSyncMs: number | null;
+  syncError: string | null;
+};
+export type TwoFactorInput = { provider: number; code: string; remember: boolean };
+export type TwoFactorMethod = {
+  provider: number;
+  kind: string;
+  supported: boolean;
+  hint: string | null;
+};
+export type SignInOutcome =
+  | { kind: 'signed-in' }
+  | { kind: 'two-factor'; methods: TwoFactorMethod[]; message: string | null };
+export type RemoteHost = {
+  id: string;
+  name: string;
+  address: string;
+  port: number;
+  username: string;
+  group: string | null;
+  os: string | null;
+};
+export type RemoteEntry = {
+  name: string;
+  path: string;
+  kind: 'file' | 'dir' | 'link' | 'other';
+  size: number;
+  modifiedMs: number | null;
+  link: boolean;
+};
+export type RemoteListing = { path: string; entries: RemoteEntry[] };
+/** What the server file was when it was last read or written, for the conflict check. */
+export type RemoteStamp = { mtimeMs: number; size: number; sha256: string };
+/** `path` is the canonical server path. */
+export type RemoteLoaded = LoadedFile & { remote: RemoteStamp };
+export type RemoteWriteMeta = {
+  hostId: string;
+  path: string;
+  sudo: boolean;
+  encoding: EncodingLabel;
+  bom: boolean;
+  eol: Eol;
+  /** `null` writes regardless of what the server has now. */
+  expected: RemoteStamp | null;
+  allowUnmappable: boolean;
+};
+export type RemoteSaved = { stamp: RemoteStamp };
+
+export const remoteStatus = () => invoke<RemoteStatus>('remote_status');
+
+export const remoteSignIn = (args: {
+  serverUrl: string;
+  email: string;
+  password: string;
+  twoFactor: TwoFactorInput | null;
+}) => invoke<SignInOutcome>('remote_sign_in', args);
+
+export const remoteSendEmailCode = (args: { serverUrl: string; email: string; password: string }) =>
+  invoke<void>('remote_send_email_code', args);
+
+export const remoteSignOut = () => invoke<void>('remote_sign_out');
+
+export const remoteHosts = (refresh: boolean) => invoke<RemoteHost[]>('remote_hosts', { refresh });
+
+export const remoteTrustHostKey = (hostId: string, fingerprint: string) =>
+  invoke<void>('remote_trust_host_key', { hostId, fingerprint });
+
+/** The answer to a question: a login password or passphrase, or the sudo password. */
+export const remoteConnect = (args: {
+  hostId: string;
+  sudo: boolean;
+  secret: string | null;
+  sudoPassword: string | null;
+}) => invoke<{ home: string | null }>('remote_connect', args);
+
+export const remoteDisconnect = (hostId: string) => invoke<void>('remote_disconnect', { hostId });
+
+/** `path` `''` or `~` is the login's home folder. Folders first, then by name. */
+export const remoteList = (hostId: string, path: string, sudo: boolean) =>
+  invoke<RemoteListing>('remote_list', { hostId, path, sudo });
+
+export const remoteRead = async (
+  hostId: string,
+  path: string,
+  sudo: boolean,
+  encoding?: EncodingLabel,
+): Promise<RemoteLoaded> => {
+  const body = await invoke<RawBody>('remote_read', {
+    hostId,
+    path,
+    sudo,
+    encoding: encoding ?? null,
+  });
+  const { header, text } = unframe<Omit<RemoteLoaded, 'text'>>(body);
+  return { ...header, text };
+};
+
+/** Fails with `changed` when the server file is not `expected` any more; nothing is written then. */
+export const remoteWrite = (meta: RemoteWriteMeta, text: string) =>
+  sendText<RemoteSaved>('remote_write', meta, text);
+
 /* ── Tools ─────────────────────────────────────────────── */
 
 /** Tools → Hash. The wire names match `HashAlgorithm` in `uwunotes-fs`. */
@@ -329,7 +446,23 @@ export type SessionDocument = {
    */
   binary?: boolean;
   lossy?: boolean;
+  /** A file on a server (`lib/remote.ts`). Left out for local files; Rust carries it verbatim. */
+  remote?: RemoteOrigin;
 };
+
+/** Where a server tab came from. `path` is the canonical server path. */
+export type RemoteOrigin = {
+  hostId: string;
+  /** The host's name when it was opened, so tab and title work without signing in. */
+  hostName: string;
+  path: string;
+  /** Read and written as root. */
+  sudo: boolean;
+  /** The server file at the last read or write; `null` means "do not check". */
+  stamp: RemoteStamp | null;
+};
+
+export type RemoteRecent = { hostId: string; hostName: string; path: string };
 
 export type SessionPane = { tabs: string[]; active: string | null };
 
@@ -343,6 +476,8 @@ export type StoredSession = {
   folder: string | null;
   recentFiles: string[];
   recentFolders: string[];
+  /** Server files opened lately, newest first. Optional: Rust carries it verbatim. */
+  recentRemote?: RemoteRecent[];
 };
 
 export const loadSession = () => invoke<StoredSession | null>('load_session');
@@ -483,6 +618,8 @@ export type TrashNote = {
   pinned?: boolean;
   color?: string;
   bookmarks?: number[];
+  /** A server tab's origin, carried by Rust untouched; checked on the way back. */
+  remote?: unknown;
 };
 
 export type TrashEntry = TrashNote & {

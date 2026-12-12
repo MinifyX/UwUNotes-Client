@@ -1,0 +1,46 @@
+[package]
+name = "uwunotes-remote"
+description = "Files on servers for UwUNotes: SFTP through UwUSSH's engine, servers from UwULock"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+# Decoding and encoding go the same way as for a local file.
+uwunotes-fs.workspace = true
+uwussh-core.workspace = true
+uwussh-store.workspace = true
+uwussh-sync.workspace = true
+uwussh-vault.workspace = true
+
+serde.workspace = true
+# The conflict check compares contents, not only mtime and size.
+sha2 = "0.10"
+tempfile.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+uuid = { version = "1", features = ["v4", "serde"] }
+zeroize = "1"
+
+# Sealing the UwULock tokens and the vault key for this user (seal.rs), as
+# UwUSSH does: DPAPI on Windows, a key in the Keychain or Secret Service
+# elsewhere.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security_Cryptography"] }
+
+[target.'cfg(not(windows))'.dependencies]
+chacha20poly1305 = "0.10"
+keyring = { version = "3", features = ["apple-native", "sync-secret-service", "crypto-rust"] }
+rand = "0.8"
+
+[dev-dependencies]
+encoding_rs.workspace = true
+# An SSH server with an SFTP folder in the tests, on 127.0.0.1, as in UwUSSH.
+russh = { version = "0.65", default-features = false, features = ["ring", "rsa", "flate2"] }
+russh-sftp = "3"
+serde_json.workspace = true
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net"] }
+# The same rand russh uses, only for the throwaway host key.
+rand_core_russh = { package = "rand", version = "0.10" }

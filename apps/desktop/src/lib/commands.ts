@@ -86,6 +86,7 @@ import { applyDocLanguage } from '../editor/setup';
 import { LANGUAGES } from '../editor/languages';
 import { getFind } from './find';
 import { findAllFromBar } from './project-search';
+import { remoteAvailable } from './remote';
 
 export type Command = {
   id: string;
@@ -114,6 +115,7 @@ export type DialogName =
   | 'settings'
   | 'about'
   | 'hash'
+  | 'remote'
   | 'nyu';
 
 export type UiState = { readonly dialog: DialogName | null };
@@ -275,6 +277,13 @@ function fileCommands(): Command[] {
       group,
       shortcut: shortcutLabel('file.openFolder'),
       run: openFolderDialog,
+    },
+    {
+      id: 'file.openRemote',
+      title: () => t('Von Server öffnen…'),
+      group,
+      enabled: remoteAvailable,
+      run: () => openDialog('remote'),
     },
     {
       id: 'file.save',

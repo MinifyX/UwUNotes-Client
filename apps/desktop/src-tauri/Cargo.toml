@@ -15,13 +15,17 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # What every download from GitHub is: a copy that looks for its own updates
 # and installs them. Without it there is no updater plugin, no feed, no setup
 # download and no code that could start one.
-default = ["self-update"]
+default = ["self-update", "remote"]
 self-update = ["dep:base64", "dep:minisign-verify", "dep:tauri-plugin-updater", "dep:tempfile"]
 # The Mac App Store build: `--no-default-features --features mas`. The store
 # updates the app, the sandbox decides what it may open, and the folders and
 # files of the last session come back through security-scoped bookmarks
 # (`sandbox_access.rs`). See docs/app-store.md.
 mas = ["dep:objc2-foundation"]
+# Files on servers (File → Open from server…): SFTP and the UwULock sign-in,
+# see docs/remote-files.md. Not in the Mac App Store build, whose sandbox has
+# no network entitlement; there `remote_status` says it is unavailable.
+remote = ["dep:uwunotes-remote", "dep:uuid", "dep:zeroize"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -30,6 +34,9 @@ tauri-build = { version = "2", features = [] }
 uwunotes-fs.workspace = true
 uwunotes-history.workspace = true
 uwunotes-session.workspace = true
+uwunotes-remote = { workspace = true, optional = true }
+uuid = { version = "1", optional = true }
+zeroize = { version = "1", optional = true }
 
 # The downloaded setup is checked against the release key once more, on the
 # bytes on disk, just before it is started — so that check has to exist here

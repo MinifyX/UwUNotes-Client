@@ -2859,6 +2859,9 @@ and it exists for bug reports: quiet {
  */
 .prompt-body {
   line-height: 1.55;
+  /* A fingerprint warning lists old and new key on their own lines. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .prompt-choices {
@@ -4027,4 +4030,115 @@ and it exists for bug reports: quiet {
     font-size: 9.5pt;
     line-height: 1.4;
   }
+}
+
+/* ── Von Server öffnen (components/RemoteDialog.tsx) ───── */
+
+.remote {
+  display: grid;
+  gap: 12px;
+  min-height: 160px;
+}
+
+.remote-center {
+  display: grid;
+  place-items: center;
+  min-height: 120px;
+}
+
+.remote-form,
+.remote-hosts,
+.remote-browser {
+  display: grid;
+  gap: 12px;
+}
+
+.remote-lead,
+.remote-account,
+.remote-row-meta,
+.remote-empty {
+  color: var(--uwu-muted);
+}
+
+.remote-submit {
+  justify-self: start;
+}
+
+.remote-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.remote-heading {
+  margin: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--uwu-muted);
+}
+
+.remote-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.remote-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 30px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--uwu-radius-small);
+  background: none;
+  color: var(--uwu-ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+.remote-row:hover,
+.remote-row:focus-visible {
+  background: var(--uwu-elevated);
+}
+
+.remote-row-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--uwu-mono);
+}
+
+.remote-row-meta {
+  margin-inline-start: auto;
+  flex: none;
+  font-size: 12px;
+}
+
+.remote-empty {
+  padding: 8px;
+}
+
+.remote-browser-bar,
+.remote-footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.remote-browser-host {
+  font-weight: 600;
+}
+
+.remote-footer {
+  width: 100%;
+}
+
+.remote-account {
+  margin-inline-end: auto;
+  font-size: 12px;
 }

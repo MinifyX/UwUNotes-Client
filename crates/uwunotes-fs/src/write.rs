@@ -53,12 +53,14 @@ pub fn write_file(
     expected: Option<FileStamp>,
     allow_unmappable: bool,
 ) -> FsResult<FileStamp> {
-    let encoding = encoding::by_label(encoding_label).ok_or_else(|| {
-        FsError::encoding(
+    // Checked before anything else, as it always was; `encode_text` below
+    // looks it up again.
+    if encoding::by_label(encoding_label).is_none() {
+        return Err(FsError::encoding(
             Some(path),
             format!("Unknown encoding label: {encoding_label}"),
-        )
-    })?;
+        ));
+    }
 
     if let Some(expected) = expected {
         // A file that has disappeared is not a conflict: there is no rival edit
@@ -89,6 +91,32 @@ pub fn write_file(
         }
     }
 
+    let bytes = encode_text(path, text, encoding_label, bom, eol, allow_unmappable)?;
+
+    write_bytes(path, &bytes, existing.as_ref())?;
+
+    let metadata = fs::metadata(path).map_err(|error| FsError::from_io(&error, path))?;
+    Ok(stamp_from_metadata(&metadata))
+}
+
+/// The bytes [`write_file`] would write, without writing them: the encoding
+/// checked, line endings applied, and [`FsError::Unmappable`] unless
+/// `allow_unmappable`. `path` only names the file in errors — a file on a
+/// server is saved through the same check as a local one.
+pub fn encode_text(
+    path: &Path,
+    text: &str,
+    encoding_label: &str,
+    bom: bool,
+    eol: Eol,
+    allow_unmappable: bool,
+) -> FsResult<Vec<u8>> {
+    let encoding = encoding::by_label(encoding_label).ok_or_else(|| {
+        FsError::encoding(
+            Some(path),
+            format!("Unknown encoding label: {encoding_label}"),
+        )
+    })?;
     // Defensive: the editor hands us `\n` text, but one stray `\r\n` reaching
     // `apply_eol` for CRLF would come out as `\r\r\n`.
     let normalised = encoding::normalise(text);
@@ -102,11 +130,7 @@ pub fn write_file(
             encoding: encoding.name().to_owned(),
         });
     }
-
-    write_bytes(path, &bytes, existing.as_ref())?;
-
-    let metadata = fs::metadata(path).map_err(|error| FsError::from_io(&error, path))?;
-    Ok(stamp_from_metadata(&metadata))
+    Ok(bytes)
 }
 
 /// Writes bytes to `path` atomically. Public because saving a session file and

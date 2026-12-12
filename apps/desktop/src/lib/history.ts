@@ -144,6 +144,8 @@ export async function snapshotDoc(
 ): Promise<HistorySnapshot['status'] | null> {
   const doc = getDoc(id);
   if (!doc) return null;
+  // shortcut: no Zeitreise for server tabs yet (no stable key); add one keyed by host+path when wanted.
+  if (doc.meta.remote) return 'skipped';
   const key = historyKeyOf(doc.meta);
   const name = keyString(key);
   const text = doc.state.doc;

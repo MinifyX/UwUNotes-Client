@@ -73,7 +73,7 @@ export function PromptHost() {
       {request.input ? (
         <input
           className="prompt-input"
-          type="text"
+          type={request.input.secret ? 'password' : 'text'}
           value={request.input.value}
           aria-label={request.input.label}
           spellCheck={false}

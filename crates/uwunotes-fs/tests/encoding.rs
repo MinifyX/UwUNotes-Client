@@ -149,3 +149,42 @@ fn unknown_labels_are_rejected_rather_than_guessed_at() {
     // The replacement pseudo-encoding decodes every file to a single U+FFFD.
     assert!(by_label("iso-2022-cn").is_none());
 }
+
+#[test]
+fn bytes_from_elsewhere_decode_and_encode_like_a_local_file() {
+    use std::path::Path;
+    use uwunotes_fs::{decode_bytes, encode_text, FileStamp, FsError};
+
+    let stamp = FileStamp {
+        mtime_ms: 1,
+        size: 3,
+        read_only: false,
+    };
+    let (bytes, _, _) = WINDOWS_1252.encode("Grüße\r\naus\r\n");
+    let loaded = decode_bytes("/etc/motd".into(), &bytes, stamp, Some("windows-1252")).unwrap();
+    assert_eq!(loaded.text, "Grüße\naus\n");
+    assert_eq!(loaded.eol, Eol::Crlf);
+    assert_eq!(loaded.path, "/etc/motd");
+    assert_eq!(loaded.stamp, stamp);
+
+    let back = encode_text(
+        Path::new("/etc/motd"),
+        &loaded.text,
+        &loaded.encoding,
+        loaded.bom,
+        loaded.eol,
+        false,
+    )
+    .unwrap();
+    assert_eq!(back, bytes.as_ref());
+
+    let refused = encode_text(
+        Path::new("/etc/motd"),
+        "→",
+        "windows-1252",
+        false,
+        Eol::Lf,
+        false,
+    );
+    assert!(matches!(refused, Err(FsError::Unmappable { .. })));
+}

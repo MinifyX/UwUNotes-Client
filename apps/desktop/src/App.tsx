@@ -47,6 +47,9 @@ import { CompareBar } from './components/CompareBar';
 import { revealFrom, UwuLabels } from '@uwusuite/design';
 import { NativeMenu } from './components/NativeMenu';
 import { HashDialog } from './components/HashDialog';
+import { RemoteDialog } from './components/RemoteDialog';
+import { loadRemoteAvailability } from './lib/remote';
+import { refreshNativeMenu } from './lib/native-menu';
 import { CommandPalette } from './components/CommandPalette';
 import { FindBar } from './components/FindBar';
 import { GoToLine } from './components/GoToLine';
@@ -102,6 +105,10 @@ export function App() {
   useEffect(() => startOpenRequests(), []);
   useEffect(() => installWheelZoom(), []);
   useEffect(() => startNyu(), []);
+  // Enables Datei → Von Server öffnen… once Rust says this build has it.
+  useEffect(() => {
+    void loadRemoteAvailability().then(refreshNativeMenu);
+  }, []);
 
   // `version` and `workspace` are not read, only depended on: between them they
   // cover every change the title is built from — the active tab, the file name,
@@ -220,6 +227,7 @@ export function App() {
         {dialog === 'settings' ? <SettingsDialog /> : null}
         {dialog === 'about' ? <AboutDialog /> : null}
         {dialog === 'hash' ? <HashDialog /> : null}
+        {dialog === 'remote' ? <RemoteDialog /> : null}
         {dialog === 'nyu' ? <NyuDialog /> : null}
       </div>
     </UwuLabels>

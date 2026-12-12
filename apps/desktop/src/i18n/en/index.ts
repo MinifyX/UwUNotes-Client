@@ -13,6 +13,7 @@ import macros from './macros.json';
 import markdown from './markdown.json';
 import nyu from './nyu.json';
 import plugins from './plugins.json';
+import remote from './remote.json';
 import notes from './notes.json';
 import search from './search.json';
 import settings from './settings.json';
@@ -33,4 +34,5 @@ export const EN: Readonly<Record<string, string>> = {
   ...history,
   ...nyu,
   ...notes,
+  ...remote,
 };

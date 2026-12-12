@@ -23,7 +23,13 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { openDialog } from '../lib/commands';
-import { documentsVersion, getMeta, subscribeDocuments, type DocId } from '../lib/documents';
+import {
+  documentsVersion,
+  getMeta,
+  remoteLabel,
+  subscribeDocuments,
+  type DocId,
+} from '../lib/documents';
 import { describe, EOL_LABELS, EOLS, eolName } from '../lib/encodings';
 import { setDocEol } from '../lib/files';
 import { refreshGitStatus, useGitBranch } from '../lib/git';
@@ -214,6 +220,12 @@ export function StatusBar() {
             {t('Gemischte Zeilenenden — gespeichert wird als {eol}', {
               eol: EOL_LABELS[meta.eol],
             })}
+          </span>
+        ) : meta?.remote ? (
+          <span className="statusbar-notice" title={remoteLabel(meta.remote)}>
+            <Icon icon={ICONS.server} size="xs" />
+            {remoteLabel(meta.remote)}
+            {meta.remote.sudo ? ' (sudo)' : null}
           </span>
         ) : null}
       </div>

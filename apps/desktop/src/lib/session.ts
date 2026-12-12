@@ -54,6 +54,7 @@ import { sanitizeTabColor } from './tabs';
 import { t } from './i18n';
 import { newPaneId, paneIds, sanitizeLayout, type LayoutNode, type PaneId } from './layout';
 import { previewForSession, setPreviewOpen } from './preview';
+import { recentRemote, sanitizeRemoteOrigin, setRecentRemote } from './remote';
 import { emitNyu } from './nyu-events';
 import { getSettings } from './settings';
 import { toast } from './toast';
@@ -154,6 +155,7 @@ async function restoreOnce(): Promise<void> {
 
   clearDocuments();
   resetWorkspace();
+  if (fullRestore) setRecentRemote(stored.recentRemote);
 
   // Stored id -> the id the document actually got. They are usually the same,
   // but a document that failed to come back has no entry at all, which is how
@@ -179,7 +181,7 @@ async function restoreOnce(): Promise<void> {
     // Without the full restore only unsaved text comes back. A dirty entry is
     // exactly one that has a draft; a clean one has nothing to lose.
     if (!fullRestore && !entry.dirty) continue;
-    if (!entry.path && !entry.untitled) entry.untitled = nextUntitledNumber();
+    if (!entry.path && !entry.remote && !entry.untitled) entry.untitled = nextUntitledNumber();
     const id = await restoreDocument(entry, fullRestore);
     if (!id) continue;
     restored.set(entry.docId, id);
@@ -258,7 +260,9 @@ async function restoreDocument(
   entry: SessionDocument,
   fullRestore: boolean,
 ): Promise<DocId | null> {
-  if (entry.dirty) {
+  // A server tab always has a draft (see `persistOnce`): the start-up never
+  // goes on the network, and saving or reloading connects again.
+  if (entry.dirty || entry.remote) {
     let draft: string | null = null;
     try {
       draft = await readDraft(entry.docId);
@@ -278,7 +282,7 @@ async function restoreDocument(
       return null;
     }
     if (draft !== null) {
-      draftsRestored += 1;
+      if (entry.dirty) draftsRestored += 1;
       return openDoc({
         id: entry.docId,
         path: entry.path,
@@ -292,8 +296,19 @@ async function restoreDocument(
         stamp: entry.stamp,
         binary: entry.binary,
         lossy: entry.lossy,
-        dirty: true,
+        dirty: entry.dirty,
+        remote: entry.remote,
       });
+    }
+    if (entry.remote) {
+      restoreFailed = true;
+      toast(
+        'error',
+        t('{name} vom Server ließ sich nicht wiederherstellen. Öffne die Datei neu.', {
+          name: entry.name,
+        }),
+      );
+      return null;
     }
     // The draft is gone. For a file on disk that means losing the edits, which
     // is bad; for a buffer that was never saved it means losing everything,
@@ -543,10 +558,13 @@ async function persistOnce(): Promise<boolean> {
       untitled: meta.untitled,
       binary: meta.binary || undefined,
       lossy: meta.lossy || undefined,
+      remote: meta.remote,
     });
     const onDisk = draftsOnDisk.get(meta.id);
     try {
-      if (meta.dirty) {
+      // A server tab has no local file to come back from, so its text is
+      // always kept, saved or not.
+      if (meta.dirty || meta.remote) {
         if (onDisk !== doc.textVersion) {
           // The version is read before the await: typing during the write
           // bumps it, and the next run must see that as a change.
@@ -566,7 +584,7 @@ async function persistOnce(): Promise<boolean> {
       // close handler about, though: that draft is now the only thing between
       // this text and the window going away.
       draftsOnDisk.delete(meta.id);
-      if (meta.dirty) complete = false;
+      if (meta.dirty || meta.remote) complete = false;
     }
   }
   // Closed documents: their tab is gone, and whoever closed it dealt with the
@@ -589,6 +607,7 @@ async function persistOnce(): Promise<boolean> {
     folder: workspace.folder,
     recentFiles: [...workspace.recentFiles],
     recentFolders: [...workspace.recentFolders],
+    recentRemote: recentRemote().length > 0 ? [...recentRemote()] : undefined,
   };
   try {
     await saveSession(session, pruneAllowed);
@@ -690,6 +709,8 @@ function sanitizeDocument(raw: unknown): SessionDocument | null {
   const entry = raw as Record<string, unknown>;
   if (typeof entry.docId !== 'string' || typeof entry.name !== 'string') return null;
   const settings = getSettings();
+  // A server tab never has a local path; an entry that claims both is local.
+  const remote = typeof entry.path === 'string' ? undefined : sanitizeRemoteOrigin(entry.remote);
   return {
     docId: entry.docId,
     path: typeof entry.path === 'string' ? entry.path : null,
@@ -709,9 +730,10 @@ function sanitizeDocument(raw: unknown): SessionDocument | null {
     color: sanitizeTabColor(entry.color),
     bookmarks: sanitizeBookmarkLines(entry.bookmarks),
     preview: entry.preview === true ? true : undefined,
-    untitled: entry.path == null ? untitledNumber(entry) : null,
+    untitled: entry.path == null && !remote ? untitledNumber(entry) : null,
     binary: entry.binary === true || undefined,
     lossy: entry.lossy === true || undefined,
+    remote,
   };
 }
 

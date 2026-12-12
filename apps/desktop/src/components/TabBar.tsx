@@ -42,6 +42,7 @@ import {
   displayName,
   documentsVersion,
   getMeta,
+  remoteTitle,
   subscribeDocuments,
   type DocId,
   type DocMeta,
@@ -501,6 +502,11 @@ function Tab({
             <Icon icon={ICONS.pin} size="xs" />
           </span>
         ) : null}
+        {meta.remote ? (
+          <span className="tabbar-tab-pin" aria-hidden>
+            <Icon icon={ICONS.server} size="xs" />
+          </span>
+        ) : null}
         <span className="tabbar-tab-name">
           {meta.pinned ? shortTabName(displayName(meta)) : displayName(meta)}
         </span>
@@ -534,7 +540,7 @@ function tabLabel(meta: DocMeta): string {
  * anybody who cannot tell the stripes apart.
  */
 function tabTitle(meta: DocMeta): string {
-  const where = meta.path ?? displayName(meta);
+  const where = meta.path ?? (meta.remote ? remoteTitle(meta.remote) : displayName(meta));
   const color = meta.color ? t(TAB_COLOR_NAMES[meta.color]) : null;
   if (meta.pinned && color) return t('{name} · angeheftet · {color}', { name: where, color });
   if (meta.pinned) return t('{name} · angeheftet', { name: where });

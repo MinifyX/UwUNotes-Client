@@ -22,7 +22,7 @@
  */
 
 import { EditorState, Text, type Extension } from '@codemirror/state';
-import type { EncodingLabel, Eol, FileStamp, LoadedFile } from './api';
+import type { EncodingLabel, Eol, FileStamp, LoadedFile, RemoteOrigin } from './api';
 import { t } from './i18n';
 import { detectFileLanguage, detectNoteLanguage } from './note-language';
 import { noteTitle } from './note-title';
@@ -80,7 +80,28 @@ export type DocMeta = {
    * picked by hand; see `resolveLanguage`.
    */
   detectedLanguage?: string;
+  /**
+   * A file on a server (`lib/remote.ts`). Such a tab has `path: null` like a
+   * note, so ask {@link isNote} rather than `path === null` for "is a note".
+   */
+  remote?: RemoteOrigin;
 };
+
+/** A buffer that lives only in the app: no file on disk, none on a server. */
+export function isNote(meta: Pick<DocMeta, 'path' | 'remote'>): boolean {
+  return meta.path === null && !meta.remote;
+}
+
+/** `host:/etc/nginx/nginx.conf`, for the status bar and the print header. */
+export function remoteLabel(origin: RemoteOrigin): string {
+  return `${origin.hostName}:${origin.path}`;
+}
+
+/** The tab tooltip and the window title. Kept here so the stores need not import `lib/remote.ts`. */
+export function remoteTitle(origin: RemoteOrigin): string {
+  const where = `${origin.hostName}: ${origin.path}`;
+  return origin.sudo ? t('{where} (sudo)', { where }) : where;
+}
 
 export type Doc = {
   meta: DocMeta;
@@ -242,6 +263,7 @@ type OpenInit = {
   dirty?: boolean;
   /** The `Neu n` number, for a buffer without a path. */
   untitled?: number | null;
+  remote?: RemoteOrigin;
 };
 
 /** Puts a document in the store and returns its id. */
@@ -254,7 +276,7 @@ export function openDoc(init: OpenInit): DocId {
       id,
       path: init.path,
       name: init.name,
-      untitled: init.path === null ? (init.untitled ?? null) : null,
+      untitled: init.path === null && !init.remote ? (init.untitled ?? null) : null,
       encoding: init.encoding ?? settings.defaultEncoding,
       bom: init.bom ?? false,
       eol: init.eol ?? settings.defaultEol,
@@ -266,13 +288,15 @@ export function openDoc(init: OpenInit): DocId {
       binary: init.binary ?? false,
       readOnly: init.stamp?.readOnly ?? false,
       staleOnDisk: false,
+      remote: init.remote,
       // Guessed once here for a note that arrives with text — a restored
       // draft, a note from the trash, a version opened as a tab; typing
       // refreshes it later (`lib/notebook.ts`).
       detectedLanguage:
         !init.languageOverride && init.text
-          ? ((init.path === null ? detectNoteLanguage(init.text) : detectFileLanguage(init.text)) ??
-            undefined)
+          ? ((init.path === null && !init.remote
+              ? detectNoteLanguage(init.text)
+              : detectFileLanguage(init.text)) ?? undefined)
           : undefined,
     },
     state,
@@ -390,8 +414,31 @@ export function markSaved(id: DocId, path: string, name: string, stamp: FileStam
     dirty: !doc.state.doc.eq(doc.savedDoc),
     staleOnDisk: false,
     readOnly: stamp.readOnly,
+    // "Save as" on a server tab: it is a local file from now on.
+    remote: undefined,
   };
   announce();
+}
+
+/**
+ * After a successful upload: like {@link markSaved}, but the document keeps
+ * `path: null` and `remote` takes the new server stamp.
+ */
+export function markRemoteSaved(id: DocId, remote: RemoteOrigin, written: Text) {
+  const doc = docs.get(id);
+  if (!doc) return;
+  doc.savedDoc = written;
+  doc.meta = { ...doc.meta, remote, dirty: !doc.state.doc.eq(written), staleOnDisk: false };
+  announce();
+}
+
+/** The tab already showing this server file, if one is. */
+export function findByRemote(hostId: string, path: string): DocId | null {
+  for (const doc of docs.values()) {
+    const remote = doc.meta.remote;
+    if (remote && remote.hostId === hostId && remote.path === path) return doc.meta.id;
+  }
+  return null;
 }
 
 /** After reloading from disk: same deal, but the text came the other way. */

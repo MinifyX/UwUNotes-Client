@@ -98,12 +98,13 @@ jobs:
         with:
           persist-credentials: false
 
-      # WebKitGTK and the GTK stack Tauri compiles against on Linux.
+      # WebKitGTK and the GTK stack Tauri compiles against on Linux, and D-Bus
+      # for the Secret Service the server sign-in seals its tokens with.
       - name: Install the system libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf build-essential libssl-dev libxdo-dev
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libdbus-1-dev patchelf build-essential libssl-dev libxdo-dev
 
       # tauri-build refuses to compile an app whose frontendDist (../dist) is
       # missing, but a debug build embeds nothing from it: an empty page each

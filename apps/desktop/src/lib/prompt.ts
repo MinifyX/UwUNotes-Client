@@ -29,7 +29,7 @@ export type PromptRequest = {
   body?: string;
   choices: PromptChoice[];
   /** A one-line text field above the buttons, for {@link askText}. */
-  input?: { value: string; label: string };
+  input?: { value: string; label: string; secret?: boolean };
 };
 
 let queue: readonly PromptRequest[] = [];
@@ -90,7 +90,7 @@ export function ask(
 export async function askText(
   title: string,
   body: string | undefined,
-  options: { value: string; label: string; confirm: string },
+  options: { value: string; label: string; confirm: string; secret?: boolean },
 ): Promise<string | null> {
   counter += 1;
   const id = counter;
@@ -102,7 +102,7 @@ export async function askText(
         id,
         title,
         body,
-        input: { value: options.value, label: options.label },
+        input: { value: options.value, label: options.label, secret: options.secret },
         choices: [
           { id: 'ok', label: options.confirm, tone: 'primary' },
           { id: 'cancel', label: t('Abbrechen'), tone: 'quiet' },

@@ -128,6 +128,7 @@ function fileMenu(): MenuEntry[] {
       label: t('Öffnen'),
       items: () => [
         c('file.open', t('Datei öffnen…')),
+        c('file.openRemote', t('Von Server öffnen…')),
         separator(),
         {
           kind: 'item',
@@ -140,6 +141,7 @@ function fileMenu(): MenuEntry[] {
       ],
     },
     c('file.openFolder', t('Ordner öffnen…')),
+    c('file.openRemote', t('Von Server öffnen…')),
     separator(),
     c('file.save', t('Speichern')),
     c('file.saveAs', t('Speichern unter…')),
@@ -354,7 +356,7 @@ function encodingMenu(): MenuEntry[] {
       kind: 'submenu',
       id: 'encoding-reopen',
       label: t('Neu öffnen mit'),
-      disabled: !meta.path,
+      disabled: !meta.path && !meta.remote,
       items: () =>
         encodingEntries('encoding-reopen', ['unicode', ...GROUP_ORDER], null, (label) => {
           void reopenWithEncoding(id, label);

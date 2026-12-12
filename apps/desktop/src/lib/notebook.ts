@@ -39,8 +39,10 @@ import { createClosedStack } from './closed-tabs';
 import {
   docText,
   findByPath,
+  findByRemote,
   getDoc,
   getMeta,
+  isNote,
   nextUntitledNumber,
   openDoc,
   openLoadedFile,
@@ -56,6 +58,7 @@ import { detectNoteLanguage } from './note-language';
 import { noteTitle } from './note-title';
 import { emitNyu } from './nyu-events';
 import { ask } from './prompt';
+import { sanitizeRemoteOrigin } from './remote';
 import { sanitizeTabColor } from './tabs';
 import { toast } from './toast';
 import { activateDoc, showDocNext } from './workspace';
@@ -116,7 +119,7 @@ export const closedTabs = createClosedStack();
 export function needsTrash(id: DocId): boolean {
   const doc = getDoc(id);
   if (!doc?.meta.dirty) return false;
-  if (doc.meta.path === null && doc.state.doc.toString().trim() === '') return false;
+  if (isNote(doc.meta) && doc.state.doc.toString().trim() === '') return false;
   return true;
 }
 
@@ -143,6 +146,8 @@ export async function putInTrash(id: DocId): Promise<TrashSummary> {
     pinned: meta.pinned || undefined,
     color: meta.color,
     bookmarks: bookmarksForSession(id),
+    // A server tab comes back as one: saving uploads again, with the conflict check.
+    remote: meta.remote,
   });
   closedTabs.push({ kind: 'trash', id: summary.id });
   // The new entry on top straight away; Rust may also have swept old ones,
@@ -220,6 +225,34 @@ export async function restoreTrashed(id: string): Promise<boolean> {
  * disk copy behind it, exactly like a restored draft.
  */
 async function openTrashed(entry: TrashEntry): Promise<DocId> {
+  const remote = entry.path ? undefined : sanitizeRemoteOrigin(entry.remote);
+  if (remote) {
+    const open = findByRemote(remote.hostId, remote.path);
+    const doc = open ? getDoc(open) : undefined;
+    if (open && doc && !doc.meta.dirty) {
+      setDocState(open, withText(doc.state, entry.text));
+      activateDoc(open);
+      return open;
+    }
+    // Open with edits of its own: the text comes back as a plain note below.
+    if (!open) {
+      const id = openDoc({
+        path: null,
+        name: entry.name,
+        text: entry.text,
+        encoding: entry.encoding,
+        bom: entry.bom,
+        eol: entry.eol,
+        languageOverride: entry.language,
+        remote,
+        dirty: true,
+      });
+      restoreTabExtras(id, entry);
+      showDocNext(id);
+      await applyDocLanguage(id);
+      return id;
+    }
+  }
   if (entry.path) {
     const open = findByPath(entry.path);
     const doc = open ? getDoc(open) : undefined;
@@ -385,7 +418,8 @@ const TITLE_DELAY_MS = 600;
 const titleTimers = new Map<DocId, number>();
 
 function scheduleTitle(id: DocId) {
-  if (getMeta(id)?.path !== null) return;
+  const meta = getMeta(id);
+  if (!meta || !isNote(meta)) return;
   window.clearTimeout(titleTimers.get(id));
   titleTimers.set(
     id,
@@ -403,7 +437,7 @@ function scheduleTitle(id: DocId) {
  */
 export function applyNoteTitle(id: DocId): void {
   const doc = getDoc(id);
-  if (!doc || doc.meta.path !== null) return;
+  if (!doc || !isNote(doc.meta)) return;
   const fallback = doc.meta.untitled === null ? doc.meta.name : untitledName(doc.meta.untitled);
   const name = noteTitle(doc.state.doc.sliceString(0, 4_000)) ?? fallback;
   if (name !== doc.meta.name) patchMeta(id, { name });
@@ -418,7 +452,7 @@ export function applyNoteTitle(id: DocId): void {
  */
 export function applyNoteLanguage(id: DocId): void {
   const doc = getDoc(id);
-  if (!doc || doc.meta.path !== null || doc.meta.languageOverride) return;
+  if (!doc || !isNote(doc.meta) || doc.meta.languageOverride) return;
   const detected =
     detectNoteLanguage(doc.state.doc.sliceString(0, 8_000), doc.meta.detectedLanguage ?? null) ??
     undefined;

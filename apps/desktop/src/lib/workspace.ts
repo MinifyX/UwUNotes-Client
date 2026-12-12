@@ -16,7 +16,7 @@
 
 import { useSyncExternalStore } from 'react';
 import type { DocId } from './documents';
-import { closeDoc, displayName, getMeta, patchMeta, samePath } from './documents';
+import { closeDoc, displayName, getMeta, patchMeta, remoteTitle, samePath } from './documents';
 import { clampDropIndex, pinnedFirst } from './tabs';
 import {
   columnsLayout,
@@ -437,7 +437,9 @@ export function forgetRecents() {
 export function windowTitle(): string {
   const doc = activeDocId();
   const meta = doc ? getMeta(doc) : undefined;
-  const name = meta ? `${meta.dirty ? '• ' : ''}${displayName(meta)}` : null;
+  const name = meta
+    ? `${meta.dirty ? '• ' : ''}${meta.remote ? remoteTitle(meta.remote) : displayName(meta)}`
+    : null;
   const folder = current.folder?.split(/[\\/]/).filter(Boolean).pop() ?? null;
   return [name, folder, 'UwUNotes'].filter(Boolean).join(' — ');
 }

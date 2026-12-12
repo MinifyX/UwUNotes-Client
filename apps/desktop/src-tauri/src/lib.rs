@@ -19,6 +19,8 @@
 //! - [`menu`] — the macOS menu bar, built from what the page sends
 //! - [`quit`] — quitting from the Dock or at logout saves first, on macOS
 //! - [`opened`] — files the system asks the editor to open ("Open with")
+//! - [`remote`] — files on servers, over SFTP, with the servers from UwULock;
+//!   only in builds with the `remote` feature
 //! - [`sandbox_access`] — the Mac App Store sandbox's bookmarks, so the last
 //!   session's files open again after a restart
 //!
@@ -35,6 +37,7 @@ mod menu;
 mod opened;
 mod quit;
 mod raw_ipc;
+mod remote;
 mod sandbox_access;
 mod search;
 mod session;
@@ -124,6 +127,10 @@ pub fn run() {
                 directory.join("history"),
             )));
 
+            // Opens nothing yet: the store of servers waits for the first
+            // command that needs it.
+            #[cfg(feature = "remote")]
+            app.manage(Arc::new(uwunotes_remote::Remote::new(&directory)));
             app.manage(AppState {
                 session: Arc::new(SessionStore::new(&directory)),
                 config_directory: directory,
@@ -193,6 +200,27 @@ pub fn run() {
             updates::check_for_update,
             #[cfg(feature = "self-update")]
             updates::install_update,
+            remote::commands::remote_status,
+            #[cfg(feature = "remote")]
+            remote::commands::remote_sign_in,
+            #[cfg(feature = "remote")]
+            remote::commands::remote_send_email_code,
+            #[cfg(feature = "remote")]
+            remote::commands::remote_sign_out,
+            #[cfg(feature = "remote")]
+            remote::commands::remote_hosts,
+            #[cfg(feature = "remote")]
+            remote::commands::remote_trust_host_key,
+            #[cfg(feature = "remote")]
+            remote::commands::remote_connect,
+            #[cfg(feature = "remote")]
+            remote::commands::remote_disconnect,
+            #[cfg(feature = "remote")]
+            remote::commands::remote_list,
+            #[cfg(feature = "remote")]
+            remote::commands::remote_read,
+            #[cfg(feature = "remote")]
+            remote::commands::remote_write,
             menu::set_app_menu,
             quit::finish_quit,
         ])

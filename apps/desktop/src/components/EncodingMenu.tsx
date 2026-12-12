@@ -80,7 +80,7 @@ export function EncodingMenu({ docId, anchor, onClose }: EncodingMenuProps) {
   // Both at once, so everything below sees a document id and not a maybe-null.
   if (!forDoc || !meta) return null;
 
-  const onDisk = meta.path !== null;
+  const onDisk = meta.path !== null || meta.remote !== undefined;
   // A byte order mark is a Unicode thing. Offering it for Shift-JIS would be
   // offering to write three bytes that nothing on earth expects.
   const bomApplies = /^utf/i.test(meta.encoding);

@@ -16,7 +16,7 @@
  */
 
 import { asApiError, printPage } from './api';
-import { docText, getMeta, type DocId } from './documents';
+import { docText, getMeta, remoteLabel, type DocId } from './documents';
 import { describeApiError } from './files';
 import { toast } from './toast';
 
@@ -32,7 +32,7 @@ export async function printDoc(id: DocId): Promise<void> {
   root.className = 'print-root';
   const header = document.createElement('header');
   header.className = 'print-header';
-  header.textContent = meta.path ?? meta.name;
+  header.textContent = meta.path ?? (meta.remote ? remoteLabel(meta.remote) : meta.name);
   const body = document.createElement('pre');
   body.className = 'print-body';
   body.textContent = docText(id);

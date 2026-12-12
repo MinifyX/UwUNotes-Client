@@ -12,7 +12,13 @@
  */
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
-import { allDocs, documentsVersion, subscribeDocuments, type DocId } from '../../lib/documents';
+import {
+  allDocs,
+  documentsVersion,
+  isNote,
+  subscribeDocuments,
+  type DocId,
+} from '../../lib/documents';
 import { newFile } from '../../lib/files';
 import { locale, t, useLanguage } from '../../lib/i18n';
 import {
@@ -57,7 +63,7 @@ export function NotebookView() {
   const notes = useMemo(
     () =>
       allDocs()
-        .filter((doc) => doc.meta.path === null || doc.meta.dirty)
+        .filter((doc) => isNote(doc.meta) || doc.meta.dirty)
         .filter((doc) =>
           // The text is only read when there is a query to look for.
           query.trim()
