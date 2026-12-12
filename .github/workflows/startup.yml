@@ -1,0 +1,47 @@
+# How fast the editor starts on Windows, where it is mostly used.
+#
+# By hand (Actions → Start-up → Run workflow) or on a push to a perf/ branch:
+# a release build takes a while, and a number is only worth having when
+# somebody is comparing it with another. The table lands in the run's summary; the
+# columns are explained at the top of scripts/bench-startup.mjs.
+name: Start-up
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['perf/**']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          save-if: false
+      # The editor alone, as the setup packs it.
+      - run: pnpm --filter @uwunotes/desktop tauri build --no-bundle
+      - run: node scripts/bench-startup.mjs target/release/uwunotes-desktop.exe 11

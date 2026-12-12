@@ -19,6 +19,10 @@ grep-matcher.workspace = true
 grep-regex.workspace = true
 grep-searcher.workspace = true
 ignore.workspace = true
+# Large files: line splitting and search without loading the file. Both are
+# already in the build through grep-searcher.
+memchr = "2"
+regex = "1"
 serde.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
@@ -37,3 +41,4 @@ windows-sys = { version = "0.59", features = [
 # need the same encoder the crate uses.
 [dev-dependencies]
 encoding_rs.workspace = true
+tempfile.workspace = true

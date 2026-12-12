@@ -16,6 +16,8 @@
 
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import {
+  lazy,
+  Suspense,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -39,22 +41,16 @@ import { useNyuHat } from './lib/nyu-progress';
 import { isMac } from './lib/platform';
 import { installShortcuts } from './lib/shortcuts';
 import { startUpdateCheck } from './lib/updates';
+import { markStartup } from './lib/startup-probe';
 import { useWorkspace, windowTitle } from './lib/workspace';
 import { useSettings } from './lib/settings';
 import { useZen } from './lib/zen';
-import { AboutDialog } from './components/AboutDialog';
 import { CompareBar } from './components/CompareBar';
 import { revealFrom, UwuLabels } from '@uwusuite/design';
 import { NativeMenu } from './components/NativeMenu';
-import { HashDialog } from './components/HashDialog';
 import { OutputPanel } from './components/OutputPanel';
-import { RunCommandDialog } from './components/RunCommandDialog';
-import { CommandPalette } from './components/CommandPalette';
 import { FindBar } from './components/FindBar';
 import { GoToLine } from './components/GoToLine';
-import { MacroDialog } from './components/MacroDialog';
-import { SearchPanel } from './components/SearchPanel';
-import { SettingsDialog } from './components/SettingsDialog';
 import { Sidebar, SidebarRail } from './components/sidebar/Sidebar';
 import { SplitContainer } from './components/SplitContainer';
 import { StatusBar } from './components/StatusBar';
@@ -65,9 +61,37 @@ import { PromptHost } from './components/PromptHost';
 import { Nyu } from './components/nyu/Nyu';
 import { ZenEdge, ZenHint } from './components/Zen';
 import { hatParts } from './components/nyu/hats';
-import { NyuCameos } from './components/nyu/companion/NyuCameos';
-import { NyuDialog } from './components/nyu/companion/NyuDialog';
 import { pickGreeting } from './components/nyu/greetings';
+
+// Behind a menu item or a shortcut, never on the first screen: each is its own
+// chunk, loaded when it is first opened, so start-up does not parse them.
+const AboutDialog = lazy(() =>
+  import('./components/AboutDialog').then((m) => ({ default: m.AboutDialog })),
+);
+const HashDialog = lazy(() =>
+  import('./components/HashDialog').then((m) => ({ default: m.HashDialog })),
+);
+const CommandPalette = lazy(() =>
+  import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })),
+);
+const MacroDialog = lazy(() =>
+  import('./components/MacroDialog').then((m) => ({ default: m.MacroDialog })),
+);
+const SearchPanel = lazy(() =>
+  import('./components/SearchPanel').then((m) => ({ default: m.SearchPanel })),
+);
+const RunCommandDialog = lazy(() =>
+  import('./components/RunCommandDialog').then((m) => ({ default: m.RunCommandDialog })),
+);
+const SettingsDialog = lazy(() =>
+  import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })),
+);
+const NyuCameos = lazy(() =>
+  import('./components/nyu/companion/NyuCameos').then((m) => ({ default: m.NyuCameos })),
+);
+const NyuDialog = lazy(() =>
+  import('./components/nyu/companion/NyuDialog').then((m) => ({ default: m.NyuDialog })),
+);
 
 export function App() {
   const lang = useLanguage();
@@ -166,6 +190,7 @@ export function App() {
   // Once, when the window first shows: uncovered from the logo (the middle on the Mac, which has none).
   const appRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
+    if (ready) markStartup('ready');
     if (ready && appRef.current)
       revealFrom(appRef.current, document.querySelector('.uwu-titlebar-brand'));
   }, [ready]);
@@ -198,7 +223,11 @@ export function App() {
               and `replace` are the same bar — it reads the dialog slot itself
               to decide whether the replace row is showing. */}
             {dialog === 'find' || dialog === 'replace' ? <FindBar /> : null}
-            {dialog === 'projectSearch' ? <SearchPanel /> : null}
+            {dialog === 'projectSearch' ? (
+              <Suspense fallback={null}>
+                <SearchPanel />
+              </Suspense>
+            ) : null}
             <OutputPanel />
           </div>
         </div>
@@ -213,18 +242,22 @@ export function App() {
         {zen ? <ZenHint /> : null}
 
         {isMac() ? <NativeMenu /> : null}
-        <NyuCameos />
+        <Suspense fallback={null}>
+          <NyuCameos />
+        </Suspense>
         <Toasts />
         <PromptHost />
 
-        {dialog === 'palette' ? <CommandPalette /> : null}
         {dialog === 'gotoLine' ? <GoToLine /> : null}
-        {dialog === 'macros' ? <MacroDialog /> : null}
-        {dialog === 'settings' ? <SettingsDialog /> : null}
-        {dialog === 'about' ? <AboutDialog /> : null}
-        {dialog === 'hash' ? <HashDialog /> : null}
-        {dialog === 'runCommand' ? <RunCommandDialog /> : null}
-        {dialog === 'nyu' ? <NyuDialog /> : null}
+        <Suspense fallback={null}>
+          {dialog === 'palette' ? <CommandPalette /> : null}
+          {dialog === 'macros' ? <MacroDialog /> : null}
+          {dialog === 'settings' ? <SettingsDialog /> : null}
+          {dialog === 'about' ? <AboutDialog /> : null}
+          {dialog === 'hash' ? <HashDialog /> : null}
+          {dialog === 'runCommand' ? <RunCommandDialog /> : null}
+          {dialog === 'nyu' ? <NyuDialog /> : null}
+        </Suspense>
       </div>
     </UwuLabels>
   );
