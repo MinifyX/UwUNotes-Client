@@ -15,6 +15,7 @@ import { useSidebarOpen } from '../lib/chrome';
 import { useUiState } from '../lib/commands';
 import { useCompare } from '../lib/compare';
 import { documentsVersion, subscribeDocuments } from '../lib/documents';
+import { pluginsVersion, subscribePlugins } from '../editor/extensions/registry';
 import { useLanguage } from '../lib/i18n';
 import { useMacros } from '../lib/macros';
 import { installNativeMenu, refreshNativeMenu } from '../lib/native-menu';
@@ -31,6 +32,8 @@ export function NativeMenu() {
   useSettings();
   useWorkspace();
   useSyncExternalStore(subscribeDocuments, documentsVersion);
+  // The Plugins menu lists the plugins that are switched on.
+  useSyncExternalStore(subscribePlugins, pluginsVersion);
   useSidebarOpen();
   useZen();
   useCompare();

@@ -24,7 +24,7 @@
 import { EditorState, Text, type Extension } from '@codemirror/state';
 import type { EncodingLabel, Eol, FileStamp, LoadedFile } from './api';
 import { t } from './i18n';
-import { detectNoteLanguage } from './note-language';
+import { detectFileLanguage, detectNoteLanguage } from './note-language';
 import { noteTitle } from './note-title';
 import { getSettings } from './settings';
 import type { TabColor } from './tabs';
@@ -270,8 +270,9 @@ export function openDoc(init: OpenInit): DocId {
       // draft, a note from the trash, a version opened as a tab; typing
       // refreshes it later (`lib/notebook.ts`).
       detectedLanguage:
-        init.path === null && !init.languageOverride && init.text
-          ? (detectNoteLanguage(init.text) ?? undefined)
+        !init.languageOverride && init.text
+          ? ((init.path === null ? detectNoteLanguage(init.text) : detectFileLanguage(init.text)) ??
+            undefined)
           : undefined,
     },
     state,
