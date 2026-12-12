@@ -12,7 +12,7 @@
 
 import { lazy, Suspense, useEffect, type CSSProperties } from 'react';
 import { clearCameo, useCameo } from '../../../lib/nyu-cameo';
-import { useSettings } from '../../../lib/settings';
+import { nyuOn, useSettings } from '../../../lib/settings';
 import './cameos.css';
 
 const loadScenes = () => import('./CameoScenes');
@@ -21,10 +21,11 @@ const CameoScene = lazy(loadScenes);
 export function NyuCameos() {
   const cameo = useCameo();
   const settings = useSettings();
+  const gimmicks = nyuOn(settings, 'nyuGimmicks');
 
   // Fetched while idle, so the first cameo does not wait for its drawings.
   useEffect(() => {
-    if (!settings.nyuGimmicks) return;
+    if (!gimmicks) return;
     const preload = () => void loadScenes().catch(() => undefined);
     // WebKitGTK (Linux) has no requestIdleCallback; a plain delay does the job there.
     if (typeof window.requestIdleCallback === 'function') {
@@ -33,13 +34,13 @@ export function NyuCameos() {
     }
     const timer = setTimeout(preload, 5_000);
     return () => clearTimeout(timer);
-  }, [settings.nyuGimmicks]);
+  }, [gimmicks]);
 
   // Animations switched off while she is on stage: she leaves at once.
   useEffect(() => {
     if (!cameo) return;
-    if (settings.motion === 'off' || !settings.nyuGimmicks) clearCameo();
-  }, [cameo, settings.motion, settings.nyuGimmicks]);
+    if (settings.motion === 'off' || !gimmicks) clearCameo();
+  }, [cameo, settings.motion, gimmicks]);
 
   if (!cameo) return null;
   return (

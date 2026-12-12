@@ -19,6 +19,7 @@
 //! - [`menu`] — the macOS menu bar, built from what the page sends
 //! - [`quit`] — quitting from the Dock or at logout saves first, on macOS
 //! - [`opened`] — files the system asks the editor to open ("Open with")
+//! - [`startup`] — the start-up probe `scripts/bench-startup.mjs` measures with
 //! - [`sandbox_access`] — the Mac App Store sandbox's bookmarks, so the last
 //!   session's files open again after a restart
 //!
@@ -31,6 +32,7 @@ mod files;
 mod fonts;
 mod git;
 mod history;
+mod large;
 mod menu;
 mod opened;
 mod quit;
@@ -38,6 +40,7 @@ mod raw_ipc;
 mod sandbox_access;
 mod search;
 mod session;
+mod startup;
 mod system;
 #[cfg(feature = "self-update")]
 mod updates;
@@ -69,6 +72,7 @@ pub(crate) struct AppState {
 }
 
 pub fn run() {
+    startup::mark_main();
     system::restrict_dll_search();
 
     tracing_subscriber::fmt()
@@ -109,6 +113,7 @@ pub fn run() {
         // click is the same everywhere.
         .on_menu_event(|app, event| menu::forward(app, &event))
         .setup(|app| {
+            startup::mark_setup_begin();
             // %APPDATA%\app.uwunotes.desktop on Windows. UWUNOTES_DIR points
             // somewhere else, so trying things out never touches the session
             // the user actually works in.
@@ -124,6 +129,7 @@ pub fn run() {
                 directory.join("history"),
             )));
 
+            app.manage(large::LargeFiles::default());
             app.manage(AppState {
                 session: Arc::new(SessionStore::new(&directory)),
                 config_directory: directory,
@@ -140,6 +146,7 @@ pub fn run() {
             if let Ok(cwd) = std::env::current_dir() {
                 opened::receive_args(app.handle(), std::env::args_os(), &cwd);
             }
+            startup::mark_setup();
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -155,6 +162,11 @@ pub fn run() {
             files::join_path,
             files::hash_text,
             files::hash_file,
+            large::large_open,
+            large::large_index,
+            large::large_lines,
+            large::large_find,
+            large::large_close,
             dialogs::pick_files,
             dialogs::pick_save_path,
             dialogs::pick_folder,
@@ -182,11 +194,13 @@ pub fn run() {
             session::empty_trash,
             git::git_statuses,
             git::git_file_diff,
+            git::git_head_text,
             system::app_info,
             system::open_external,
             system::reveal_in_file_manager,
             system::print_page,
             system::update_channel,
+            system::npp_config_dir,
             fonts::system_fonts,
             opened::take_opened_paths,
             #[cfg(feature = "self-update")]
@@ -195,6 +209,7 @@ pub fn run() {
             updates::install_update,
             menu::set_app_menu,
             quit::finish_quit,
+            startup::startup_probe,
         ])
         .build(tauri::generate_context!())
         .expect("failed to start UwUNotes");
