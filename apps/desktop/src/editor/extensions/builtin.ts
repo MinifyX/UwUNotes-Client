@@ -32,6 +32,7 @@ import {
 import { locale, N_, t } from '../../lib/i18n';
 import { toast } from '../../lib/toast';
 import { activeView } from '../../lib/views';
+import { registerCompareTools } from './compare-tools';
 import { registerDataTools } from './data-tools';
 import { registerMultiReplace } from './multi-replace';
 import { registerPlugin } from './registry';
@@ -542,4 +543,5 @@ export function registerBuiltinPlugins(): void {
   registerDataTools();
   registerMultiReplace();
   registerTaskLists();
+  registerCompareTools();
 }
