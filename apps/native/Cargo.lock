@@ -7469,6 +7469,7 @@ dependencies = [
 ]
 
 [[package]]
+<<<<<<< HEAD
 name = "uwunotes-editor"
 version = "0.0.0"
 dependencies = [
@@ -7480,6 +7481,8 @@ dependencies = [
 ]
 
 [[package]]
+=======
+>>>>>>> origin/feat/native-shell
 name = "uwunotes-fs"
 version = "0.9.0"
 dependencies = [
@@ -7513,7 +7516,10 @@ dependencies = [
  "serde_json",
  "tempfile",
  "uwu-gpui",
+<<<<<<< HEAD
  "uwunotes-editor",
+=======
+>>>>>>> origin/feat/native-shell
  "uwunotes-fs",
  "uwunotes-opened",
  "uwunotes-session",

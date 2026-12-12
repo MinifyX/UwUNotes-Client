@@ -6,10 +6,13 @@
 
 use gpui_kit::component::input::{Copy, Cut, Delete, Paste, Redo, Search, SelectAll, Undo};
 use gpui_kit::*;
+<<<<<<< HEAD
 use uwunotes_editor::view::{
     FoldAll, FoldLevel1, FoldLevel2, FoldLevel3, FoldLevel4, SelectAllOccurrences, SelectNextOccurrence,
     UnfoldAll,
 };
+=======
+>>>>>>> origin/feat/native-shell
 
 use crate::settings::{Appearance, NyuMode, Settings};
 
@@ -134,14 +137,18 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
             MenuItem::action("Löschen", Delete),
             MenuItem::separator(),
             MenuItem::action("Alles markieren", SelectAll),
+<<<<<<< HEAD
             MenuItem::action("Nächstes Vorkommen auswählen", SelectNextOccurrence),
             MenuItem::action("Alle Vorkommen auswählen", SelectAllOccurrences),
+=======
+>>>>>>> origin/feat/native-shell
         ]),
         Menu::new("Suchen").items([MenuItem::action("Suchen…", Search)]),
         Menu::new("Ansicht").items([
             MenuItem::action("Zeilenumbruch", ToggleSoftWrap).checked(settings.soft_wrap),
             MenuItem::action("Zeilennummern", ToggleLineNumbers).checked(settings.line_numbers),
             MenuItem::separator(),
+<<<<<<< HEAD
             MenuItem::submenu(Menu::new("Falten").items([
                 MenuItem::action("Alles zuklappen", FoldAll),
                 MenuItem::action("Alles aufklappen", UnfoldAll),
@@ -152,6 +159,8 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
                 MenuItem::action("Ebene 4 zuklappen", FoldLevel4),
             ])),
             MenuItem::separator(),
+=======
+>>>>>>> origin/feat/native-shell
             MenuItem::submenu(Menu::new("Design").items(appearance)),
             MenuItem::submenu(Menu::new("Nyu").items(nyu)),
             MenuItem::separator(),

@@ -103,6 +103,7 @@ pub fn restore(store: &SessionStore) -> Option<Restored> {
         };
         let doc = match (draft, file) {
             (Some(text), file) => Some(RestoredDoc { id: stored.doc_id.clone(), name: stored.name.clone(), file, text, dirty: true }),
+<<<<<<< HEAD
             // A large file comes back as its path; the tab shows it read-only.
             (None, Some(file)) if is_large_file(&file.path) => Some(RestoredDoc {
                 id: stored.doc_id.clone(),
@@ -111,6 +112,8 @@ pub fn restore(store: &SessionStore) -> Option<Restored> {
                 dirty: false,
                 file: Some(file),
             }),
+=======
+>>>>>>> origin/feat/native-shell
             (None, Some(file)) => read_file(&file.path, None).ok().map(|loaded| RestoredDoc {
                 id: stored.doc_id.clone(),
                 name: stored.name.clone(),
@@ -273,9 +276,12 @@ mod tests {
         assert!(restore(&store).unwrap().docs.is_empty());
     }
 }
+<<<<<<< HEAD
 
 /// From this size on a file opens read-only in the large-file view.
 /// shortcut: fixed at the Tauri default (20 MB) until the setting comes over.
 pub fn is_large_file(path: &std::path::Path) -> bool {
     std::fs::metadata(path).is_ok_and(|m| uwunotes_editor::large::is_large(m.len(), uwunotes_editor::large::DEFAULT_LARGE_FILE_MB))
 }
+=======
+>>>>>>> origin/feat/native-shell
