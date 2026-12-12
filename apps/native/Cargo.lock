@@ -7272,6 +7272,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "uwu-gpui"
+version = "2.1.0"
+source = "git+https://github.com/MinifyX/UwUSuite-Design?branch=feat%2Fuwu-gpui#fa7116218b146c0a81f37c0ca6f5eb17b1932deb"
+dependencies = [
+ "gpui-kit",
+ "serde_json",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "uwunotes-fs"
 version = "0.9.0"
 dependencies = [
@@ -7304,6 +7314,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "uwu-gpui",
  "uwunotes-fs",
  "uwunotes-opened",
  "uwunotes-session",
