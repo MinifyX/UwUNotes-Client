@@ -1,0 +1,16 @@
+{
+  "Aus Notepad++ übernehmen": "Import from Notepad++",
+  "Aus Notepad++ übernehmen…": "Import from Notepad++…",
+  "Kein Notepad++-Ordner gefunden. Bitte wähle ihn aus (meist %APPDATA%\\Notepad++).": "No Notepad++ folder found. Please pick it (usually %APPDATA%\\Notepad++).",
+  "Theme „{name}“": "Theme “{name}”",
+  "{count} Makros": "{count} macros",
+  "{files} Dateien und {notes} ungespeicherte Tabs": "{files} files and {notes} unsaved tabs",
+  "{count} eigene Sprachen ({names})": "{count} user defined languages ({names})",
+  "{count} Makros mit Menübefehlen, Ersetzen oder erweitertem Suchmodus ({names})": "{count} macros with menu commands, replacing or extended search mode ({names})",
+  "{count} geänderte Tastenkürzel (UwUNotes hat feste Kürzel)": "{count} changed keyboard shortcuts (UwUNotes has fixed shortcuts)",
+  "In {dir} liegen keine Notepad++-Einstellungen, die UwUNotes übernehmen kann.": "{dir} holds no Notepad++ settings UwUNotes can import.",
+  "Gefunden in {dir}:": "Found in {dir}:",
+  "Nicht übernommen:": "Not imported:",
+  "Aus Notepad++ übernehmen?": "Import from Notepad++?",
+  "Notepad++-Einstellungen übernommen.": "Notepad++ settings imported."
+}

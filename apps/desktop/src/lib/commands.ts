@@ -53,7 +53,7 @@ import {
 import { dance, petCompanion } from './nyu';
 import { getPomodoro, skipPhase, startFocus, stopFocus, togglePomodoro } from './nyu-pomodoro';
 import { ask } from './prompt';
-import { getSettings, updateSettings } from './settings';
+import { getSettings, nyuLocked, updateSettings } from './settings';
 import { macroShortcutText, shortcutLabel } from './shortcuts';
 import { toast } from './toast';
 import { activeView, focusActiveView } from './views';
@@ -85,6 +85,7 @@ import { pluginCommands } from '../editor/extensions/registry';
 import { applyDocLanguage } from '../editor/setup';
 import { LANGUAGES } from '../editor/languages';
 import { getFind } from './find';
+import { requestLarge } from './large-files';
 import { findAllFromBar } from './project-search';
 
 export type Command = {
@@ -140,6 +141,15 @@ export function useUiState(): UiState {
 }
 
 export function openDialog(name: DialogName): void {
+  // A large file has its own search and line field; the editor's find bar
+  // would search the empty stand-in behind it.
+  if (name === 'find' || name === 'replace' || name === 'gotoLine') {
+    const active = activeDocId();
+    if (active && getMeta(active)?.large) {
+      requestLarge(name === 'gotoLine' ? 'gotoLine' : 'find');
+      return;
+    }
+  }
   if (ui.dialog !== name) commitUi({ dialog: name });
 }
 
@@ -963,6 +973,35 @@ function openNyuPage(tab: NyuTab): void {
   openDialog('nyu');
 }
 
+/** How much Nyu does, as three commands so the Nyu menu can tick one. */
+export const NYU_MODES = [
+  {
+    id: 'nyu.modeNormal',
+    mode: 'normal',
+    title: N_('Nyu: normal'),
+    label: N_('Normal'),
+    hint: N_(
+      'Nyu reagiert auf vieles, gibt Tipps und meldet Erfolge. Die Schalter darunter regeln die Einzelheiten.',
+    ),
+  },
+  {
+    id: 'nyu.modeQuiet',
+    mode: 'quiet',
+    title: N_('Nyu: ruhig'),
+    label: N_('Ruhig'),
+    hint: N_(
+      'Nyu zeigt sich nur in ruhigen Momenten: leerer Tab, Speichern, lange Suche. Keine Tipps, keine Meldungen, keine Gastauftritte.',
+    ),
+  },
+  {
+    id: 'nyu.modeOff',
+    mode: 'off',
+    title: N_('Nyu: aus'),
+    label: N_('Aus'),
+    hint: N_('Kein Nyu, nirgends.'),
+  },
+] as const;
+
 /**
  * Nyu's on/off settings as commands, so the Nyu menu can tick them and the
  * palette can flip them. Settings → Nyu and the Nyu-Zentrale show the same
@@ -1007,12 +1046,23 @@ function nyuCommands(): Command[] {
       group,
       run: () => openNyuPage('wardrobe'),
     },
+    ...NYU_MODES.map(({ id, mode, title }): Command => ({
+      id,
+      title: () => t(title),
+      group,
+      run: () => updateSettings({ nyuMode: mode }),
+    })),
     ...NYU_SWITCHES.map(({ id, key, title }): Command => ({
       id,
       title: () => t(title),
       group,
-      // Tips come out of the companion's mouth; without her there is nobody to say them.
-      enabled: key === 'nyuTips' ? () => getSettings().nyuCompanion : undefined,
+      enabled: () => {
+        const settings = getSettings();
+        if (key === 'pomodoroButton') return true;
+        // Tips come out of the companion's mouth; without her there is nobody to say them.
+        if (key === 'nyuTips' && !settings.nyuCompanion) return false;
+        return !nyuLocked(settings, key);
+      },
       run: () => updateSettings({ [key]: !getSettings()[key] }),
     })),
     {
@@ -1077,6 +1127,12 @@ function appCommands(): Command[] {
       group,
       shortcut: shortcutLabel('app.settings'),
       run: () => openDialog('settings'),
+    },
+    {
+      id: 'app.importNpp',
+      title: () => t('Aus Notepad++ übernehmen'),
+      group,
+      run: () => import('./npp-import').then((module) => module.importFromNotepadPlusPlus()),
     },
     {
       id: 'app.about',

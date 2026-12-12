@@ -290,3 +290,181 @@
 .cm-uwuGitGutter {
   transition: opacity var(--uwu-duration-base) var(--uwu-ease-out);
 }
+
+/*
+ * A large file (`components/LargeFileView.tsx`): a bar on top, the lines, and
+ * a scroll bar of its own — the lines are never a document the browser could
+ * scroll, so its own bar would have nothing to show.
+ */
+.largefile {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+  background: var(--uwu-deep);
+  color: var(--uwu-ink);
+}
+
+.largefile-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--uwu-hairline);
+  background: var(--uwu-surface);
+  font-size: 12px;
+}
+
+.largefile-badge {
+  padding: 2px 8px;
+  border-radius: var(--uwu-radius-small);
+  background: var(--uwu-pink-tint);
+  color: var(--uwu-pink-ink);
+  font-weight: 600;
+}
+
+.largefile-status,
+.largefile-findstatus {
+  color: var(--uwu-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.largefile-find,
+.largefile-goto,
+.largefile-goto label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.largefile-find {
+  flex: 1;
+  min-width: 260px;
+}
+
+.largefile-input {
+  flex: 1;
+  min-width: 0;
+  max-width: 360px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--uwu-border);
+  border-radius: var(--uwu-radius-control);
+  background: var(--uwu-canvas);
+  color: var(--uwu-ink);
+  font: inherit;
+}
+
+.largefile-input:focus-visible {
+  outline: none;
+  border-color: var(--uwu-pink);
+}
+
+.largefile-line {
+  width: 10ch;
+  flex: none;
+}
+
+.largefile-button {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: var(--uwu-radius-control);
+  background: transparent;
+  color: var(--uwu-muted);
+  font: inherit;
+}
+
+.largefile-button:hover:not(:disabled) {
+  background: var(--uwu-elevated);
+  color: var(--uwu-ink);
+}
+
+.largefile-button[aria-pressed='true'] {
+  border-color: var(--uwu-pink);
+  background: var(--uwu-pink-tint);
+  color: var(--uwu-pink-ink);
+}
+
+.largefile-button:focus-visible {
+  outline: 2px solid var(--uwu-pink);
+  outline-offset: 1px;
+}
+
+.largefile-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12px;
+  min-height: 0;
+}
+
+.largefile-lines {
+  min-width: 0;
+  min-height: 0;
+  overflow-y: hidden;
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  white-space: pre;
+  user-select: text;
+  cursor: text;
+}
+
+.largefile-lines:focus-visible {
+  outline: 2px solid var(--uwu-pink);
+  outline-offset: -2px;
+}
+
+.largefile-row {
+  display: flex;
+  height: var(--largefile-row);
+  line-height: var(--largefile-row);
+}
+
+.largefile-row[data-marked] {
+  background: var(--uwu-pink-tint);
+}
+
+.largefile-number {
+  position: sticky;
+  left: 0;
+  flex: none;
+  min-width: 8ch;
+  padding: 0 12px 0 8px;
+  background: var(--uwu-deep-gutter);
+  color: var(--uwu-muted);
+  text-align: right;
+  user-select: none;
+}
+
+.largefile-text {
+  padding-left: 8px;
+}
+
+.largefile-hit {
+  border-radius: 2px;
+  background: var(--uwu-code-match-active);
+  color: inherit;
+}
+
+.largefile-cut {
+  color: var(--uwu-muted);
+}
+
+.largefile-track {
+  position: relative;
+  border-left: 1px solid var(--uwu-hairline);
+  background: var(--uwu-deep-gutter);
+  touch-action: none;
+}
+
+.largefile-thumb {
+  position: absolute;
+  inset: 0 2px auto;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--uwu-muted) 45%, transparent);
+}
+
+.largefile-track:hover .largefile-thumb {
+  background: color-mix(in srgb, var(--uwu-muted) 70%, transparent);
+}
