@@ -6,6 +6,11 @@
 //! marks and memory as one JSON line once the file is on screen, and quit;
 //! `scripts/bench-native.mjs` runs it repeatedly.
 
+// No console window behind the editor on Windows.
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod update;
+
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -17,7 +22,7 @@ use gpui_kit::*;
 use uwunotes_fs::read::{read_file, FileStamp};
 use uwunotes_fs::write::write_file;
 
-actions!(uwunotes, [Open, Save, Quit]);
+actions!(uwunotes, [Open, Save, Quit, CheckUpdates, InstallUpdate]);
 
 fn now_ms() -> f64 {
     SystemTime::now()
@@ -40,6 +45,8 @@ struct Notes {
     file: Option<OnDisk>,
     status: SharedString,
     probe: Option<(PathBuf, f64)>,
+    /// A newer version the feed offered, until it is installed.
+    offer: Option<uwunotes_update::feed::Offer>,
 }
 
 impl Notes {
@@ -51,7 +58,12 @@ impl Notes {
             file: None,
             status: "Neu".into(),
             probe: std::env::var_os("UWUNOTES_STARTUP_PROBE").map(|p| (PathBuf::from(p), main_ms)),
+            offer: None,
         };
+        // Quietly, once per start; never during a startup measurement.
+        if this.probe.is_none() {
+            this.look_for_update(false, cx);
+        }
         if let Some(path) = path {
             this.load(path, window, cx);
         }
@@ -132,6 +144,63 @@ impl Notes {
         cx.notify();
     }
 
+    /// Asks the feed in the background. `asked`: the user chose the menu item,
+    /// so "up to date" and failures are said too, not only an offer.
+    fn look_for_update(&mut self, asked: bool, cx: &mut Context<Self>) {
+        let task = cx.background_spawn(async { update::check() });
+        cx.spawn(async move |this, cx| {
+            let found = task.await;
+            this.update(cx, |this, cx| {
+                match found {
+                    Ok(Some(offer)) => {
+                        this.status = format!(
+                            "UwUNotes {} ist da · Hilfe › Update installieren",
+                            offer.version
+                        )
+                        .into();
+                        this.offer = Some(offer);
+                    }
+                    Ok(None) if asked => this.status = "UwUNotes ist aktuell".into(),
+                    Err(error) if asked => {
+                        this.status = format!("Keine Antwort vom Update-Server: {error}").into()
+                    }
+                    _ => return,
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn check_updates(&mut self, _: &CheckUpdates, _: &mut Window, cx: &mut Context<Self>) {
+        self.status = "Suche nach Updates…".into();
+        cx.notify();
+        self.look_for_update(true, cx);
+    }
+
+    fn install_update(&mut self, _: &InstallUpdate, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(offer) = self.offer.clone() else {
+            return self.check_updates(&CheckUpdates, window, cx);
+        };
+        self.status = format!("Lade UwUNotes {} …", offer.version).into();
+        cx.notify();
+        let task = cx.background_spawn(async move { update::install(&offer) });
+        cx.spawn(async move |this, cx| {
+            match task.await {
+                // The setup or the new copy takes over once this one is gone.
+                Ok(()) => cx.update(|cx| cx.quit()).ok(),
+                Err(error) => this
+                    .update(cx, |this, cx| {
+                        this.status = format!("Update fehlgeschlagen: {error}").into();
+                        cx.notify();
+                    })
+                    .ok(),
+            };
+        })
+        .detach();
+    }
+
     /// After the first frame with the file in it: report and quit.
     fn report_once(&mut self, window: &mut Window) {
         let Some((probe, main_ms)) = self.probe.take() else { return };
@@ -156,6 +225,8 @@ impl Render for Notes {
             .text_color(foreground)
             .on_action(cx.listener(Self::open))
             .on_action(cx.listener(Self::save))
+            .on_action(cx.listener(Self::check_updates))
+            .on_action(cx.listener(Self::install_update))
             .child(self.menu_bar.clone())
             .child(div().flex_1().min_h_0().child(Editor::new(&self.editor).h_full().bordered(false)))
             .child(
@@ -186,6 +257,14 @@ fn menus() -> Vec<Menu> {
         Menu { name: "Bearbeiten".into(), items: vec![], disabled: false },
         Menu { name: "Suchen".into(), items: vec![], disabled: false },
         Menu { name: "Plugins".into(), items: vec![], disabled: false },
+        Menu {
+            name: "Hilfe".into(),
+            items: vec![
+                MenuItem::action("Nach Updates suchen…", CheckUpdates),
+                MenuItem::action("Update installieren", InstallUpdate),
+            ],
+            disabled: false,
+        },
     ]
 }
 

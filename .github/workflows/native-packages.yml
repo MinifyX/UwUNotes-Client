@@ -1,0 +1,226 @@
+# The native app (apps/native) packaged the way a release would ship it, for
+# every system: the setup on Windows x64/ARM64 and macOS, the .deb and the
+# portable folder on Linux, and the AUR/pacman package made from the .deb.
+# Nothing is signed or published: the release (release.yml) does that, and
+# switches to the native editor by building with `--native`.
+#
+# Separate from native.yml so the start-up measurement there stays one quick
+# job per push; this runs by hand, on pull requests that touch the packaging,
+# and on the packaging branch.
+name: Native packages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['feat/native-packaging']
+  pull_request:
+    paths:
+      - 'apps/native/**'
+      - 'apps/setup/**'
+      - 'crates/uwunotes-update/**'
+      - 'packaging/aur/**'
+      - 'scripts/build-native.mjs'
+      - 'scripts/build-setup.mjs'
+      - 'scripts/aur.mjs'
+      - '.github/workflows/native-packages.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: '0'
+
+jobs:
+  windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            name: x64
+            machine: '0x8664'
+          - runner: windows-11-arm
+            name: arm64
+            machine: '0xAA64'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            apps/native -> target
+            . -> target
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
+
+      - name: Build the setup around the native editor
+        run: node scripts/build-setup.mjs --native
+
+      # The setup and the editor inside it are for this processor, not an
+      # emulated one; see the same check in release.yml.
+      - name: Check the setup and the editor are built for ${{ matrix.name }}
+        shell: pwsh
+        env:
+          MACHINE: ${{ matrix.machine }}
+        run: |
+          foreach ($file in @(Get-ChildItem target/release/UwUNotes-Setup-*.exe) + @(Get-Item apps/native/target/release/uwunotes.exe)) {
+            $bytes = [IO.File]::ReadAllBytes($file.FullName)
+            $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+            $machine = '0x{0:X4}' -f [BitConverter]::ToUInt16($bytes, $pe + 4)
+            $subsystem = [BitConverter]::ToUInt16($bytes, $pe + 24 + 68)
+            if ($machine -ne $env:MACHINE) { throw "$($file.Name) is for machine $machine, not $env:MACHINE." }
+            # 2 = Windows GUI: no console window opens behind the editor.
+            if ($subsystem -ne 2) { throw "$($file.Name) has subsystem $subsystem, not 2 (GUI)." }
+            "$($file.Name): machine $machine, GUI"
+          }
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-setup-windows-${{ matrix.name }}
+          path: target/release/UwUNotes-Setup-*.exe
+          if-no-files-found: error
+          retention-days: 7
+
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: stable
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: |
+            apps/native -> target
+            . -> target
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
+
+      # The native editor as a universal UwUNotes.app (checked with lipo),
+      # packed into the setup's own universal app, in a disk image.
+      - name: Build the setup around the native editor
+        run: node scripts/build-setup.mjs --native
+
+      - name: Check the app bundle
+        run: |
+          app=target/release/native-app/UwUNotes.app
+          plutil -lint "$app/Contents/Info.plist"
+          codesign --verify --deep --strict "$app"
+          lipo -archs "$app/Contents/MacOS/uwunotes-desktop"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-setup-macos
+          path: target/release/UwUNotes-Setup-*-macos-universal.dmg
+          if-no-files-found: error
+          retention-days: 7
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 22.04: the oldest glibc the download then runs on, as in release.yml.
+          - runner: ubuntu-22.04
+            name: x64
+          - runner: ubuntu-22.04-arm
+            name: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      # What GPUI compiles against: X11/Wayland input and fonts. No WebKit.
+      - name: Install the system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev libfontconfig-dev libx11-xcb-dev libxcb1-dev dpkg-dev
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: apps/native -> target
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
+
+      - name: Build the .deb and the portable folder
+        run: node scripts/build-native.mjs --linux
+
+      # apt resolves the Depends line against a real archive: a library the
+      # .deb names that Ubuntu does not have fails here, not on someone's PC.
+      - name: Install the .deb
+        run: |
+          sudo apt-get install -y ./target/release/UwUNotes-*-linux-*.deb
+          dpkg -L uwunotes | grep -x /usr/bin/uwunotes
+          desktop-file-validate /usr/share/applications/uwunotes.desktop || true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: native-linux-${{ matrix.name }}
+          path: |
+            target/release/UwUNotes-*-linux-*.deb
+            target/release/UwUNotes-linux-*-portable.tar.gz
+          if-no-files-found: error
+          retention-days: 7
+
+  # The AUR package and the pacman repository repack the .deb; this is that
+  # repack with the native depends, built and installed on Arch.
+  arch:
+    needs: linux
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: native-linux-x64
+          path: debs
+      - name: Build and install the package
+        run: |
+          set -euo pipefail
+          pacman -Syu --noconfirm --needed nodejs
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' apps/native/Cargo.toml | head -1)
+          deb=$(ls debs/UwUNotes-*-linux-x86_64.deb)
+          # The PKGBUILD downloads from the release; here it gets the built .deb.
+          cp "$deb" debs/UwUNotes-linux-x64.deb
+          cp "$deb" debs/UwUNotes-linux-arm64.deb
+          (cd debs && sha256sum UwUNotes-linux-x64.deb UwUNotes-linux-arm64.deb) > sums.txt
+          node scripts/aur.mjs "$version" --sums sums.txt --out pkg --native
+          sed -i "s|https://github.com/MinifyX/UwUNotes-Client/releases/download/v$version/|file://$PWD/debs/|" pkg/PKGBUILD
+          useradd -m builder
+          chown -R builder pkg debs
+          su builder -c "cd pkg && makepkg --cleanbuild --nodeps --noconfirm"
+          pacman -U --noconfirm pkg/uwunotes-bin-*.pkg.tar.zst
+          pacman -Ql uwunotes-bin | grep -x 'uwunotes-bin /usr/bin/uwunotes'
