@@ -1,0 +1,66 @@
+[package]
+name = "uwunotes-native"
+description = "UwUNotes as a native app (GPUI): first cut"
+# Kept equal to apps/desktop and apps/setup: the setup refuses a payload
+# of another version, and the updater compares against this one.
+version = "0.9.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+[[bin]]
+name = "uwunotes"
+path = "src/main.rs"
+
+[workspace]
+
+# The icon in the executable, which Explorer, the taskbar and the setup's
+# registry entries show. GPUI already builds with embed-resource.
+[build-dependencies]
+embed-resource = "3"
+
+[dependencies]
+# Pinned exactly: GPUI is pre-1.0 and changes with Zed. Updates are deliberate.
+gpui-kit = { version = "=0.13.0", features = ["tree-sitter-html", "tree-sitter-css", "tree-sitter-javascript"] }
+# UwUSuite for GPUI: tokens, fonts, icons, components. Raised with each Design release.
+uwu-gpui = { git = "https://github.com/MinifyX/UwUSuite-Design", tag = "v2.4.0" }
+uwunotes-editor = { path = "../../crates/uwunotes-editor", features = ["gpui"] }
+uwunotes-fs = { path = "../../crates/uwunotes-fs" }
+uwunotes-opened = { path = "../../crates/uwunotes-opened" }
+uwunotes-search = { path = "../../crates/uwunotes-search" }
+uwunotes-session = { path = "../../crates/uwunotes-session" }
+# Plugins: the text logic shared with the Tauri app (formatters, converters,
+# column tools, Mehrfach-Ersetzen), "Befehl ausführen" and the git state for
+# "Vergleichen".
+uwunotes-git = { path = "../../crates/uwunotes-git" }
+uwunotes-run = { path = "../../crates/uwunotes-run" }
+uwunotes-text = { path = "../../crates/uwunotes-text" }
+# Vergleichen: the line diff. Already in the tree through GPUI.
+similar = "2"
+# Rechtschreibung: Hunspell dictionaries in pure Rust, nothing leaves the device.
+spellbook = "0.4"
+# Already in the tree through GPUI: the inbox for files from a second start,
+# and the system's data folder.
+async-channel = "2"
+dirs = "6"
+# Feed, release key and signature check: shared with the Tauri app.
+uwunotes-update = { path = "../../crates/uwunotes-update" }
+# Fetching the feed and the update. rustls and ring are in the build already.
+ureq = "2"
+memory-stats = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

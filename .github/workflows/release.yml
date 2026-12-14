@@ -102,6 +102,11 @@ jobs:
           if (versions.desktop !== versions.setup) {
             fail(`The editor says ${versions.desktop}, the setup ${versions.setup}.`);
           }
+          // The native app goes into the same setup once it replaces the Tauri one.
+          const native = /^version = "([^"]+)"/m.exec(readFileSync('apps/native/Cargo.toml', 'utf8'))?.[1];
+          if (native !== versions.desktop) {
+            fail(`apps/native/Cargo.toml says ${native}, the editor ${versions.desktop}.`);
+          }
           const version = tagged ? process.env.REF_NAME.replace(/^v/, '') : versions.desktop;
           if (version !== versions.desktop) {
             fail(`Tag ${process.env.REF_NAME} means version ${version}, but tauri.conf.json says ${versions.desktop}. Fix one of them and tag again.`);
@@ -167,13 +172,35 @@ jobs:
           toolchain: stable
 
       # UwUNotes-Setup-<version>.exe (x64) or …-windows-arm64.exe in
-      # target/release: the editor built with --no-bundle and packed into
+      # target/release: the native editor (apps/native) packed into
       # UwUNotes' own installer, which is the file people download and the file
       # an installed copy runs to update itself. The Cargo workspace is the
       # repository root, so that is the root's target, not one next to
       # src-tauri. Unsigned: see `sign`.
+      # Nyu's poses are private (MinifyX/Nyu); build.rs embeds them from
+      # UWUNOTES_NYU_DIR. Without the read-only deploy key the editor builds
+      # without Nyu, as on a fork.
+      - name: Fetch Nyu's poses
+        env:
+          NYU_DEPLOY_KEY: ${{ secrets.NYU_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$NYU_DEPLOY_KEY" ]; then
+            echo "::warning::No NYU_DEPLOY_KEY secret, so this release has no Nyu."
+            exit 0
+          fi
+          # A Unix path even in Git Bash on Windows: ssh reads backslashes as escapes.
+          tmp=$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")
+          key="$tmp/nyu-key"
+          (umask 077 && printf '%s\n' "$NYU_DEPLOY_KEY" > "$key")
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
+          git -C "$RUNNER_TEMP/nyu" sparse-checkout set assets
+          rm -f "$key"
+          echo "UWUNOTES_NYU_DIR=$RUNNER_TEMP/nyu/assets" >> "$GITHUB_ENV"
+
       - name: Build the setup
-        run: pnpm build:setup
+        run: node scripts/build-setup.mjs --native
 
       # An x64 setup published as the ARM64 one would install, run under
       # emulation, and follow the x64 feed entry from then on — nothing would
@@ -232,8 +259,30 @@ jobs:
       # app bundle, packed into the setup's own universal app bundle, in a disk
       # image. The script checks with `lipo` that both halves are in both.
       # Unsigned for the updater here: see `sign`.
+      # Nyu's poses are private (MinifyX/Nyu); build.rs embeds them from
+      # UWUNOTES_NYU_DIR. Without the read-only deploy key the editor builds
+      # without Nyu, as on a fork.
+      - name: Fetch Nyu's poses
+        env:
+          NYU_DEPLOY_KEY: ${{ secrets.NYU_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$NYU_DEPLOY_KEY" ]; then
+            echo "::warning::No NYU_DEPLOY_KEY secret, so this release has no Nyu."
+            exit 0
+          fi
+          # A Unix path even in Git Bash on Windows: ssh reads backslashes as escapes.
+          tmp=$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")
+          key="$tmp/nyu-key"
+          (umask 077 && printf '%s\n' "$NYU_DEPLOY_KEY" > "$key")
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
+          git -C "$RUNNER_TEMP/nyu" sparse-checkout set assets
+          rm -f "$key"
+          echo "UWUNOTES_NYU_DIR=$RUNNER_TEMP/nyu/assets" >> "$GITHUB_ENV"
+
       - name: Build the setup
-        run: pnpm build:setup
+        run: node scripts/build-setup.mjs --native
 
       - name: Collect what the release attaches
         run: |
@@ -269,14 +318,16 @@ jobs:
         with:
           persist-credentials: false
 
-      # What Tauri needs to compile against on Linux: WebKitGTK 4.1 and the
-      # GTK stack underneath it. The same library is what the editor needs at
-      # run time, which the .deb and .rpm declare and docs/install.md tells
-      # people. `rpm` is only for looking into the finished .rpm below.
+      # What the native editor (GPUI) compiles against: X11/Wayland input and
+      # fonts. No WebKit. The setup tarball below still builds the Tauri setup
+      # shell, so its WebKitGTK stays.
       - name: Install the system libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf build-essential libssl-dev libxdo-dev rpm xdg-utils
+          sudo apt-get install -y libxkbcommon-x11-dev libwayland-dev libfontconfig-dev libx11-xcb-dev libxcb1-dev dpkg-dev
+      - name: Install what the setup shell needs
+        if: matrix.name == 'x64'
+        run: sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf build-essential libssl-dev libxdo-dev xdg-utils
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -294,14 +345,37 @@ jobs:
       # UwUNotes-update-linux-x64.tar.gz. x64 only, because nothing older runs
       # on arm64. Before the packages, which rename the editor's executable.
       # Unsigned here: see `sign`.
+      # Nyu's poses are private (MinifyX/Nyu); build.rs embeds them from
+      # UWUNOTES_NYU_DIR. Without the read-only deploy key the editor builds
+      # without Nyu, as on a fork.
+      - name: Fetch Nyu's poses
+        env:
+          NYU_DEPLOY_KEY: ${{ secrets.NYU_DEPLOY_KEY }}
+        shell: bash
+        run: |
+          if [ -z "$NYU_DEPLOY_KEY" ]; then
+            echo "::warning::No NYU_DEPLOY_KEY secret, so this release has no Nyu."
+            exit 0
+          fi
+          # A Unix path even in Git Bash on Windows: ssh reads backslashes as escapes.
+          tmp=$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")
+          key="$tmp/nyu-key"
+          (umask 077 && printf '%s\n' "$NYU_DEPLOY_KEY" > "$key")
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
+          git -C "$RUNNER_TEMP/nyu" sparse-checkout set assets
+          rm -f "$key"
+          echo "UWUNOTES_NYU_DIR=$RUNNER_TEMP/nyu/assets" >> "$GITHUB_ENV"
+
       - name: Build the setup the 0.4.x copies update from
         if: matrix.name == 'x64'
-        run: pnpm build:setup
+        run: node scripts/build-setup.mjs --native
 
-      # UwUNotes-<version>-linux-<arch>.deb and .rpm, and
-      # UwUNotes-linux-<arch>-portable.tar.gz. Unsigned here: see `sign`.
-      - name: Build the .deb, the .rpm and the portable folder
-        run: node scripts/build-linux-packages.mjs
+      # UwUNotes-<version>-linux-<arch>.deb and
+      # UwUNotes-linux-<arch>-portable.tar.gz. No .rpm since the native
+      # editor: Fedora/openSUSE use the portable folder. Unsigned here: see `sign`.
+      - name: Build the .deb and the portable folder
+        run: node scripts/build-native.mjs --linux
 
       # Cheap checks of what people will install, on the oldest system it is
       # for: the .deb installs with its dependencies, dpkg's list names the
@@ -317,28 +391,24 @@ jobs:
         run: |
           set -euo pipefail
           deb="target/release/UwUNotes-${VERSION}-linux-${ARCH}.deb"
-          rpm="target/release/UwUNotes-${VERSION}-linux-${ARCH}.rpm"
           portable="target/release/UwUNotes-linux-${NAME}-portable.tar.gz"
 
           sudo apt-get install -y "./$deb"
           grep -qx /usr/bin/uwunotes /var/lib/dpkg/info/uwunotes.list
-          grep -q __TAURI_BUNDLE_TYPE_VAR_DEB /usr/bin/uwunotes
           grep -qx Name=UwUNotes /usr/share/applications/uwunotes.desktop
           if ldd /usr/bin/uwunotes | grep 'not found'; then exit 1; fi
           sudo apt-get remove -y uwunotes
 
-          test "$(rpm -qp --queryformat '%{NAME} %{ARCH}' "$rpm")" = "uwunotes $ARCH"
-
           listing=$(tar -tzf "$portable")
-          for file in UwUNotes/AppRun UwUNotes/uwunotes UwUNotes/README.txt UwUNotes/usr/bin/uwunotes; do
+          for file in UwUNotes/uwunotes UwUNotes/README.txt; do
             grep -qx "$file" <<< "$listing" || { echo "::error::$portable has no $file"; exit 1; }
           done
-          echo "The .deb installs, the .rpm is uwunotes $ARCH, the portable folder is complete."
+          echo "The .deb installs and the portable folder is complete."
 
       - name: Collect what the release attaches
         run: |
           mkdir -p dist
-          cp target/release/UwUNotes-*-linux-*.deb target/release/UwUNotes-*-linux-*.rpm target/release/UwUNotes-linux-*-portable.tar.gz dist/
+          cp target/release/UwUNotes-*-linux-*.deb target/release/UwUNotes-linux-*-portable.tar.gz dist/
           if [ -e target/release/UwUNotes-Setup-*-linux-x86_64.tar.gz ]; then
             cp target/release/UwUNotes-Setup-*-linux-x86_64.tar.gz dist/
           fi
@@ -606,7 +676,7 @@ jobs:
         run: |
           curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/SHA256SUMS.txt" \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/SHA256SUMS.txt"
-          node scripts/aur.mjs "$VERSION" --sums "$RUNNER_TEMP/SHA256SUMS.txt" --out "$RUNNER_TEMP/aur"
+          node scripts/aur.mjs "$VERSION" --sums "$RUNNER_TEMP/SHA256SUMS.txt" --out "$RUNNER_TEMP/aur" --native
           cat "$RUNNER_TEMP/aur/PKGBUILD"
 
       # Until the AUR account and its key exist, this is a notice and not a
@@ -688,7 +758,7 @@ jobs:
           pacman -Syu --noconfirm --needed nodejs
           curl -fsSL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/SHA256SUMS.txt" \
             "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/SHA256SUMS.txt"
-          node scripts/aur.mjs "$VERSION" --sums "$RUNNER_TEMP/SHA256SUMS.txt" --out "$RUNNER_TEMP/pkg"
+          node scripts/aur.mjs "$VERSION" --sums "$RUNNER_TEMP/SHA256SUMS.txt" --out "$RUNNER_TEMP/pkg" --native
 
       # makepkg refuses to run as root. The package only unpacks the .deb, so
       # the aarch64 one is made here too, with makepkg told it is building for

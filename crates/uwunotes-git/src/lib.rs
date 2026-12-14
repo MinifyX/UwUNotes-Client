@@ -585,6 +585,23 @@ pub enum HeadError {
     Failed,
 }
 
+impl HeadError {
+    /// One sentence for the user, in German like the rest of the UI.
+    pub fn message(self) -> &'static str {
+        match self {
+            Self::NoGit => "Git ist nicht installiert oder hier nicht verfügbar.",
+            Self::NoRepository => "Diese Datei liegt in keinem Git-Repository.",
+            Self::Unsafe => {
+                "Dieses Repository startet eigene Programme. UwUNotes liest es deshalb nicht."
+            }
+            Self::NotCommitted => "Diese Datei ist noch in keinem Commit.",
+            Self::TooLarge => "Der Git-Stand ist zu groß zum Vergleichen.",
+            Self::Timeout => "Git hat nicht rechtzeitig geantwortet.",
+            Self::Failed => "Der Git-Stand ließ sich nicht lesen.",
+        }
+    }
+}
+
 /// The ceiling for a committed file. Below the editor's own `MAX_FILE_BYTES`
 /// on purpose: this one travels as a JSON string and is then diffed whole.
 pub const HEAD_TEXT_LIMIT: usize = 16 * 1024 * 1024;

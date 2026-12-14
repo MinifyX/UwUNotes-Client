@@ -44,8 +44,15 @@ export function parseSums(text) {
 /** The debs the package is made from, per pacman architecture. */
 const DEBS = { x86_64: `${APP}-linux-x64.deb`, aarch64: `${APP}-linux-arm64.deb` };
 
-export function pkgbuild(template, version, sums) {
+/** What each editor needs from Arch: the WebKit one, and the native one, which draws with Vulkan. */
+export const DEPENDS = {
+  tauri: ['webkit2gtk-4.1', 'gtk3', 'hicolor-icon-theme'],
+  native: ['vulkan-icd-loader', 'libxkbcommon-x11', 'wayland', 'fontconfig', 'hicolor-icon-theme'],
+};
+
+export function pkgbuild(template, version, sums, depends = DEPENDS.tauri) {
   const values = {
+    DEPENDS: depends.map((name) => `'${name}'`).join(' '),
     VERSION: version,
     PKGVER: pkgver(version),
     SHA256_X86_64: sums[DEBS.x86_64],
@@ -99,13 +106,14 @@ function fail(message) {
 }
 
 if (import.meta.main) {
-  const usage = 'Usage: node scripts/aur.mjs <tag> --sums <SHA256SUMS.txt> --out <folder>';
+  const usage =
+    'Usage: node scripts/aur.mjs <tag> --sums <SHA256SUMS.txt> --out <folder> [--native]';
   let positionals = [];
   let values = {};
   try {
     ({ positionals, values } = parseArgs({
       allowPositionals: true,
-      options: { sums: { type: 'string' }, out: { type: 'string' } },
+      options: { sums: { type: 'string' }, out: { type: 'string' }, native: { type: 'boolean' } },
     }));
   } catch (error) {
     fail(`${error.message}\n  ${usage}`);
@@ -119,7 +127,8 @@ if (import.meta.main) {
   for (const deb of Object.values(DEBS)) {
     if (!sums[deb]) fail(`${values.sums} has no checksum for ${deb}.`);
   }
-  const text = pkgbuild(readFileSync(TEMPLATE, 'utf8'), version, sums);
+  const depends = values.native ? DEPENDS.native : DEPENDS.tauri;
+  const text = pkgbuild(readFileSync(TEMPLATE, 'utf8'), version, sums, depends);
   // The URLs the template builds have to be the ones the release serves.
   for (const deb of Object.values(DEBS)) {
     if (!text.includes(downloadUrl(version, deb))) fail(`The PKGBUILD does not point at ${deb}.`);

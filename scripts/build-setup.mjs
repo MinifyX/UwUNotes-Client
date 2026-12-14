@@ -2,6 +2,7 @@
 // into the setup with Nyu in it.
 //
 //   pnpm build:setup     (for this machine)
+//   pnpm build:setup --native   the same setup around the native editor (apps/native)
 //
 // What comes out, in target/release:
 //
@@ -53,6 +54,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
+import { buildNative, nativeVersion } from './build-native.mjs';
+
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const run = (command, env = {}) =>
   execSync(command, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env } });
@@ -71,10 +74,11 @@ function fail(message) {
   process.exit(1);
 }
 
+let native = false;
 try {
-  parseArgs({ options: {} });
+  native = !!parseArgs({ options: { native: { type: 'boolean' } } }).values.native;
 } catch (error) {
-  fail(`${error.message}\n  Usage: node scripts/build-setup.mjs`);
+  fail(`${error.message}\n  Usage: node scripts/build-setup.mjs [--native]`);
 }
 
 /** The one Mac build: both processors, by the target Tauri knows for that. */
@@ -151,6 +155,9 @@ const setup = app('setup');
 if (setup.version !== editor.version) {
   fail(`apps/setup says ${setup.version}, the editor says ${editor.version}.`);
 }
+if (native && nativeVersion() !== setup.version) {
+  fail(`apps/setup says ${setup.version}, apps/native/Cargo.toml says ${nativeVersion()}.`);
+}
 const version = editor.version;
 
 // Safety net against a future refactor: the builds must never run with the signing key in reach.
@@ -192,7 +199,10 @@ function configFile(name, config) {
 
 console.log(`\n▸ Building UwUNotes ${version}${target ? ` for ${target}` : ''}`);
 let payload;
-if (platform === 'darwin') {
+if (native) {
+  // Same names inside as the Tauri editor's, so the setup installs it unchanged.
+  payload = buildNative();
+} else if (platform === 'darwin') {
   // The editor as a bare app bundle. `createUpdaterArtifacts` is off for this
   // build alone, as it is for the Linux packages: Tauri would otherwise find the public key
   // in tauri.conf.json, expect to sign an .app.tar.gz nobody reads, and stop
@@ -219,7 +229,7 @@ function checkUniversal(bundle) {
   }
   console.log(`  ${exe}: ${archs}`);
 }
-if (platform === 'darwin') checkUniversal(payload);
+if (platform === 'darwin' && !native) checkUniversal(payload);
 
 console.log('\n▸ Packing it into the setup');
 if (platform === 'darwin') {
