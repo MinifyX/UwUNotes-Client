@@ -7575,6 +7575,7 @@ dependencies = [
  "uwunotes-git",
  "uwunotes-opened",
  "uwunotes-run",
+ "uwunotes-search",
  "uwunotes-session",
  "uwunotes-text",
  "uwunotes-update",
@@ -7594,6 +7595,14 @@ dependencies = [
  "libc",
  "serde",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "uwunotes-search"
+version = "0.9.0"
+dependencies = [
+ "serde",
+ "uwunotes-fs",
 ]
 
 [[package]]

@@ -12,10 +12,12 @@
 //! line once the file is on screen, and quit; `scripts/bench-native.mjs` runs
 //! it repeatedly. A probe run leaves the user's session and settings alone.
 
+mod find;
 mod instance;
 mod menus;
 mod notes;
 mod plugins;
+mod search_ui;
 mod session;
 mod settings;
 mod settings_window;

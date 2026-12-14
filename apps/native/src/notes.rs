@@ -28,7 +28,7 @@ use crate::settings::{AppSettings, Appearance};
 /// How long after the last keystroke the draft and the session are written.
 const PERSIST_DELAY: Duration = Duration::from_millis(700);
 
-enum Body {
+pub(crate) enum Body {
     /// Restored but never shown: no editor yet, which keeps a start with
     /// dozens of notes as fast as a start with one.
     Parked(String),
@@ -38,18 +38,20 @@ enum Body {
     Large(Entity<LargeView>),
 }
 
-struct Doc {
-    id: String,
-    name: String,
-    file: Option<OnDisk>,
-    body: Body,
-    dirty: bool,
+pub(crate) struct Doc {
+    pub(crate) id: String,
+    pub(crate) name: String,
+    pub(crate) file: Option<OnDisk>,
+    pub(crate) body: Body,
+    pub(crate) dirty: bool,
+    /// The find bar's marks in this tab's editor, made the first time.
+    pub(crate) marks: Option<crate::search_ui::Marks>,
     /// Changed since the last draft was written.
     draft_stale: bool,
 }
 
 impl Doc {
-    fn text(&self, cx: &App) -> String {
+    pub(crate) fn text(&self, cx: &App) -> String {
         match &self.body {
             Body::Parked(text) => text.clone(),
             Body::Live(pane, _) => pane.read(cx).state.read(cx).value().to_string(),
@@ -69,14 +71,15 @@ enum Closed {
 
 pub struct Notes {
     menu_bar: Entity<AppMenuBar>,
-    docs: Vec<Doc>,
-    active: usize,
+    pub(crate) docs: Vec<Doc>,
+    pub(crate) active: usize,
+    pub(crate) find: crate::search_ui::FindState,
     store: Option<Rc<SessionStore>>,
     /// Unclaimed drafts may be deleted: the restore read every one it named.
     prune_allowed: bool,
     recent: Vec<String>,
     closed: Vec<Closed>,
-    status: SharedString,
+    pub(crate) status: SharedString,
     title: String,
     persist_task: Option<Task<()>>,
     settings_window: Option<AnyWindowHandle>,
@@ -117,6 +120,7 @@ impl Notes {
             menu_bar: AppMenuBar::new(cx),
             docs: Vec::new(),
             active: 0,
+            find: crate::search_ui::FindState::new(window, cx),
             store: store.map(Rc::new),
             prune_allowed: restored.as_ref().is_none_or(|r| r.complete),
             recent: Vec::new(),
@@ -150,6 +154,7 @@ impl Notes {
                     // Already on disk as a draft (or a draft from the Tauri
                     // version, which this one writes into its own folder).
                     draft_stale: doc.dirty,
+                    marks: None,
                 });
             }
             if let Some(active) = restored.active {
@@ -189,7 +194,7 @@ impl Notes {
 
     // ---- tabs -------------------------------------------------------------
 
-    fn make_live(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn make_live(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         let large = self
             .docs
             .get(ix)
@@ -215,7 +220,8 @@ impl Notes {
             EditorState::new(window, cx)
                 .line_number(settings.line_numbers)
                 .soft_wrap(settings.soft_wrap)
-                .searchable(true)
+                // The find bar is ours: Strg+F and Strg+H come up to the window.
+                .searchable(false)
                 .language(language)
                 .default_value(text)
         });
@@ -230,7 +236,7 @@ impl Notes {
         crate::plugins::spell::apply(self, cx);
     }
 
-    fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         if self.docs.is_empty() {
             return;
         }
@@ -249,6 +255,10 @@ impl Notes {
             Body::Parked(_) => {}
         }
         self.status = SharedString::default();
+        if self.find.open {
+            self.clear_marks(cx);
+            self.refresh_matches(cx);
+        }
         cx.notify();
     }
 
@@ -262,18 +272,20 @@ impl Notes {
         self.schedule_persist(cx);
     }
 
-    fn changed(&mut self, id: &str, cx: &mut Context<Self>) {
+    pub(crate) fn changed(&mut self, id: &str, cx: &mut Context<Self>) {
         if let Some(doc) = self.docs.iter_mut().find(|d| d.id == id) {
             doc.dirty = true;
             doc.draft_stale = true;
         }
+        // The marks and the count follow the text.
+        self.refresh_matches(cx);
         self.schedule_persist(cx);
         cx.notify();
     }
 
     fn new_note(&mut self, _: &NewNote, window: &mut Window, cx: &mut Context<Self>) {
         let name = session::untitled_name(self.docs.iter().map(|d| d.name.as_str()));
-        self.docs.push(Doc { id: session::new_id(), name, file: None, body: Body::Parked(String::new()), dirty: false, draft_stale: false });
+        self.docs.push(Doc { id: session::new_id(), name, file: None, body: Body::Parked(String::new()), dirty: false, draft_stale: false, marks: None });
         self.activate(self.docs.len() - 1, window, cx);
         self.schedule_persist(cx);
     }
@@ -287,7 +299,7 @@ impl Notes {
             session::remember(&mut self.recent, &path);
             self.rebuild_menus(cx);
             let file = OnDisk { path: path.clone(), encoding: "UTF-8".into(), bom: false, eol: Default::default(), stamp: None };
-            let doc = Doc { id: session::new_id(), name: session::file_name(&path), body: Body::Parked(String::new()), file: Some(file), dirty: false, draft_stale: false };
+            let doc = Doc { id: session::new_id(), name: session::file_name(&path), body: Body::Parked(String::new()), file: Some(file), dirty: false, draft_stale: false, marks: None };
             self.push_doc(doc, window, cx);
             return;
         }
@@ -308,6 +320,7 @@ impl Notes {
                     }),
                     dirty: false,
                     draft_stale: false,
+                    marks: None,
                 };
                 self.push_doc(doc, window, cx);
             }
@@ -362,6 +375,7 @@ impl Notes {
                 // shortcut: unsaved changes are replaced without asking; the
                 // editor core (N4) brings the "file changed on disk" bar.
                 doc.body = Body::Parked(loaded.text);
+                doc.marks = None;
                 doc.file = Some(OnDisk { path, encoding: loaded.encoding, bom: loaded.bom, eol: loaded.eol, stamp: Some(loaded.stamp) });
                 doc.dirty = false;
                 doc.draft_stale = false;
@@ -581,7 +595,7 @@ impl Notes {
                     // Not read now: saving checks against nothing, like "Save as".
                     stamp: None,
                 });
-                let doc = Doc { id: session::new_id(), name: note.name, file, body: Body::Parked(note.text), dirty: true, draft_stale: true };
+                let doc = Doc { id: session::new_id(), name: note.name, file, body: Body::Parked(note.text), dirty: true, draft_stale: true, marks: None };
                 self.push_doc(doc, window, cx);
                 store.delete_trash(&trash_id).ok();
             }
@@ -899,6 +913,8 @@ impl Render for Notes {
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
         let status = self.status_line();
+        let find_bar = self.find.open.then(|| self.render_find_bar(cx).into_any_element());
+        let results = self.render_results(cx).map(|r| r.into_any_element());
         let panels = crate::plugins::panels(&self.plugins, cx);
         let root = v_flex()
             .size_full()
@@ -920,6 +936,24 @@ impl Render for Notes {
             .on_action(cx.listener(Self::previous_tab))
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::about))
+            .on_action(cx.listener(Self::find))
+            .on_action(cx.listener(Self::find_replace))
+            .on_action(cx.listener(Self::find_in_files_open))
+            .on_action(cx.listener(Self::editor_search))
+            .on_action(cx.listener(Self::editor_replace))
+            .on_action(cx.listener(Self::find_next))
+            .on_action(cx.listener(Self::find_previous))
+            .on_action(cx.listener(Self::select_all_matches))
+            .on_action(cx.listener(Self::find_all_current))
+            .on_action(cx.listener(Self::find_all_open))
+            .on_action(cx.listener(Self::find_in_files))
+            .on_action(cx.listener(Self::replace_next))
+            .on_action(cx.listener(Self::replace_all))
+            .on_action(cx.listener(Self::replace_all_open))
+            .on_action(cx.listener(Self::stop_search))
+            .on_action(cx.listener(Self::toggle_results))
+            .on_action(cx.listener(Self::next_result))
+            .on_action(cx.listener(Self::previous_result))
             .on_action(cx.listener(Self::check_updates))
             .on_action(cx.listener(Self::install_update));
         crate::plugins::register(root, cx)
@@ -927,6 +961,7 @@ impl Render for Notes {
             // it takes the whole window.
             .child(div().flex_none().h(px(28.)).child(self.menu_bar.clone()))
             .child(self.render_tabs(cx))
+            .children(find_bar)
             .child(
                 div()
                     .relative()
@@ -943,6 +978,7 @@ impl Render for Notes {
                         )
                     }),
             )
+            .children(results)
             .children(panels)
             .child(
                 StatusBar::new()

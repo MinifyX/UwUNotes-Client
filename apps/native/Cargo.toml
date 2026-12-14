@@ -27,6 +27,7 @@ uwu-gpui = { git = "https://github.com/MinifyX/UwUSuite-Design", tag = "v2.4.0" 
 uwunotes-editor = { path = "../../crates/uwunotes-editor", features = ["gpui"] }
 uwunotes-fs = { path = "../../crates/uwunotes-fs" }
 uwunotes-opened = { path = "../../crates/uwunotes-opened" }
+uwunotes-search = { path = "../../crates/uwunotes-search" }
 uwunotes-session = { path = "../../crates/uwunotes-session" }
 # Plugins: the text logic shared with the Tauri app (formatters, converters,
 # column tools, Mehrfach-Ersetzen), "Befehl ausführen" and the git state for
