@@ -190,16 +190,17 @@ are a Tauri build target away in theory and untried in practice.
 
 ## Project layout
 
-| Path                      | What lives there                                                      |
-| ------------------------- | --------------------------------------------------------------------- |
-| `apps/desktop`            | The Tauri 2 app: React UI, CodeMirror editor core, Rust shell         |
-| `apps/setup`              | The installer: the same Tauri and React, one window, the editor in it |
-| `crates/uwunotes-fs`      | Bytes: encoding detection, atomic writes, the tree, find in files     |
-| `crates/uwunotes-session` | The session file, the drafts beside it, the note trash                |
-| `crates/uwunotes-history` | Zeitreise: compressed, thinned-out versions of every file and note    |
-| `brand/`                  | Nyu in her notepad body: app icon, symbol, mono symbol                |
-| `docs/`                   | Vision, architecture, design, roadmap                                 |
-| `scripts/`                | The translation check, the setup build, the update feed               |
+| Path                      | What lives there                                                          |
+| ------------------------- | ------------------------------------------------------------------------- |
+| `apps/desktop`            | The Tauri 2 app: React UI, CodeMirror editor core, Rust shell             |
+| `apps/setup`              | The installer: the same Tauri and React, one window, the editor in it     |
+| `crates/uwunotes-fs`      | Bytes: encoding detection, atomic writes, the tree, find in files         |
+| `crates/uwunotes-session` | The session file, the drafts beside it, the note trash                    |
+| `crates/uwunotes-run`     | Befehl ausführen: placeholders quoted per shell, process tree, output cap |
+| `crates/uwunotes-history` | Zeitreise: compressed, thinned-out versions of every file and note        |
+| `brand/`                  | Nyu in her notepad body: app icon, symbol, mono symbol                    |
+| `docs/`                   | Vision, architecture, design, roadmap                                     |
+| `scripts/`                | The translation check, the setup build, the update feed                   |
 
 ## Development
 
@@ -259,6 +260,15 @@ without touching anything.
 UwUNotes is free software under the [GNU GPL v3.0](LICENSE): use it, change it,
 fork it, share it. If you pass on a changed version, its source has to stay open
 too.
+
+### Spell check
+
+The spell checker plugin bundles [nspell](https://github.com/wooorm/nspell)
+(MIT) and two Hunspell dictionaries: German from igerman98 by Björn Jacke
+(`dictionary-de`, GPL-2.0 or GPL-3.0) and US English from SCOWL by Kevin
+Atkinson and others (`dictionary-en`, MIT and BSD-style). All compatible with
+GPL-3.0-only; the full texts are in [`licenses/`](licenses), and the About
+dialog lists them.
 
 ### Fonts
 

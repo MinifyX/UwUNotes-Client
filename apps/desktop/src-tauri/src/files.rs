@@ -177,3 +177,35 @@ pub(crate) fn hash_file(
 ) -> CommandResult<String> {
     uwunotes_fs::hash_file(Path::new(&path), algorithm)
 }
+
+/// The hex view: raw bytes of a file, a slice at a time, as a raw body. The
+/// slice is capped in `uwunotes_fs::read_bytes`, so a 1 GB file never crosses
+/// the IPC in one piece.
+#[tauri::command(async)]
+pub(crate) fn read_bytes(path: String, offset: u64, len: u64) -> CommandResult<Response> {
+    uwunotes_fs::read_bytes(Path::new(&path), offset, len).map(Response::new)
+}
+
+/// How an [`encode_text`] request wants its bytes.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct EncodeMeta {
+    encoding: String,
+    bom: bool,
+    eol: Eol,
+}
+
+/// The hex view of a buffer that has no file: the text as the bytes a save
+/// would write — same encoding, BOM and line endings — without writing them.
+#[tauri::command(async)]
+pub(crate) fn encode_text(request: Request<'_>) -> CommandResult<Response> {
+    let meta: EncodeMeta = raw_ipc::meta(&request)?;
+    let text = raw_ipc::body_text(&request)?;
+    let encoding = uwunotes_fs::by_label(&meta.encoding).ok_or_else(|| {
+        FsError::encoding(None, format!("Unknown encoding label: {}", meta.encoding))
+    })?;
+    let text = uwunotes_fs::apply_eol(&uwunotes_fs::normalise(text), meta.eol);
+    Ok(Response::new(uwunotes_fs::encode(
+        &text, encoding, meta.bom,
+    )))
+}

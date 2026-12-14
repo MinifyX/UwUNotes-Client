@@ -32,7 +32,8 @@ import {
 import { closeDialog, getUiState } from './commands';
 import { allDocs, findByPath, getDoc, setDocState, type Doc, type DocId } from './documents';
 import { checkDiskChanges, describeApiError, openPaths } from './files';
-import { compileSearch, getFind } from './find';
+import { compileSearch, engineOptions, getFind } from './find';
+import { compileSimpleSafe, dollarTemplate, parseReplacement } from './simple-pattern';
 import { snapshotFilesOnDisk } from './history';
 import { t } from './i18n';
 import { ask } from './prompt';
@@ -307,6 +308,22 @@ export function runProjectSearch(): void {
     return;
   }
 
+  const simple = current.regex ? null : compileSimpleSafe(current.query);
+  if (simple && !('error' in simple) && simple.multiline) {
+    commit({
+      ...current,
+      results: [],
+      files: 0,
+      matches: 0,
+      running: false,
+      error: t('„Zeilenumbruch“ und „Leere Zeile“ gehen nur in geöffneten Dateien.'),
+      searched: false,
+      inMemory: false,
+      collapsed: new Set(),
+    });
+    return;
+  }
+
   runningId = id;
   commit({
     ...current,
@@ -326,10 +343,7 @@ export function runProjectSearch(): void {
     {
       id,
       root: folder,
-      query: current.query,
-      regex: current.regex,
-      caseSensitive: current.caseSensitive,
-      wholeWord: current.wholeWord,
+      ...engineOptions(options()),
       include: current.include,
       exclude: current.exclude,
       respectIgnoreFiles: current.respectIgnoreFiles,
@@ -515,6 +529,14 @@ export async function replaceAllInFiles(): Promise<void> {
     toast('info', t('Die Suche wurde geändert. Erst neu suchen, dann ersetzen.'));
     return;
   }
+  const replacement = fileReplacement(searched);
+  if (replacement === null) {
+    toast(
+      'info',
+      t('Rechnen und {Nr} gehen nur in geöffneten Dateien. In Dateien bitte ohne ersetzen.'),
+    );
+    return;
+  }
 
   const answer = await ask(
     t('In {files} Dateien ersetzen?', { files: paths.length }),
@@ -535,8 +557,8 @@ export async function replaceAllInFiles(): Promise<void> {
 
   try {
     const summary = await replaceInFiles({
-      ...searched,
-      replacement: current.replacement,
+      ...engineOptions(searched),
+      replacement,
       files: paths,
     });
     if (summary.failed.length > 0) {
@@ -592,4 +614,20 @@ export function parentOf(path: string): string {
   // every row and steals the width the interesting part needs.
   const shared = rootParts.every((part, index) => parts[index] === part);
   return shared ? parts.slice(rootParts.length).join('/') : full;
+}
+
+/**
+ * The replacement as Rust expands it: `$1` syntax. Einfach's `{1}` translates;
+ * `{1+10}` and `{Nr}` do not — Rust replaces without counting — so `null`.
+ */
+function fileReplacement(searched: SearchOptions): string | null {
+  if (searched.regex) return current.replacement;
+  const compiled = compileSimpleSafe(searched.query);
+  if (compiled && !('error' in compiled)) {
+    return dollarTemplate(parseReplacement(current.replacement, compiled.groups));
+  }
+  // A plain search: Rust inserts the text as it stands, so only text may be in it.
+  const pieces = parseReplacement(current.replacement, 0);
+  if (pieces.some((piece) => piece.kind !== 'text')) return null;
+  return pieces.map((piece) => (piece.kind === 'text' ? piece.text : '')).join('');
 }
