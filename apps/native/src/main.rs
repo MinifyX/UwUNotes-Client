@@ -95,7 +95,16 @@ fn main() {
     probe_mark("loaded");
     app.run(move |cx| {
         probe_mark("app");
+        // Our fonts on the kit's theme before its init: with the default
+        // monospace family there, init checks it is installed by resolving a
+        // family that cannot exist, and that first fallback lookup costs ~60 ms
+        // on Windows (DirectWrite). uwu_gpui::init sets the same names anyway.
+        let mut theme = gpui_kit::component::Theme::default();
+        theme.font_family = uwu_gpui::SANS.into();
+        theme.mono_font_family = uwu_gpui::MONO.into();
+        cx.set_global(theme);
         gpui_kit::init(cx);
+        probe_mark("kit");
         // UwUSuite theme, fonts and the kit's widgets in UwU colours.
         uwu_gpui::init(cx);
         probe_mark("uwu");
