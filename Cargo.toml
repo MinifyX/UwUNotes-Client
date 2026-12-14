@@ -10,7 +10,8 @@ version = "0.9.0"
 edition = "2021"
 license = "GPL-3.0-only"
 repository = "https://github.com/MinifyX/UwUNotes-Client"
-rust-version = "1.82"
+# russh, which the server files (crates/uwunotes-remote) come with, needs 1.89.
+rust-version = "1.89"
 
 [workspace.dependencies]
 uwunotes-fs = { path = "crates/uwunotes-fs" }
@@ -21,6 +22,14 @@ uwunotes-search = { path = "crates/uwunotes-search" }
 uwunotes-run = { path = "crates/uwunotes-run" }
 uwunotes-session = { path = "crates/uwunotes-session" }
 uwunotes-update = { path = "crates/uwunotes-update" }
+
+# Files on servers (crates/uwunotes-remote): UwUSSH's own SSH/SFTP engine, its
+# store of servers and keys, and its UwULock sign-in, so Notes reaches exactly
+# the servers UwUSSH lists. Pinned to a commit, like UwUSSH pins uwulock-core.
+uwussh-core = { git = "https://github.com/MinifyX/UwUSSH-Client", rev = "d459ebd3f153839074dcb263dd1452b6550126c0" }
+uwussh-store = { git = "https://github.com/MinifyX/UwUSSH-Client", rev = "d459ebd3f153839074dcb263dd1452b6550126c0" }
+uwussh-sync = { git = "https://github.com/MinifyX/UwUSSH-Client", rev = "d459ebd3f153839074dcb263dd1452b6550126c0" }
+uwussh-vault = { git = "https://github.com/MinifyX/UwUSSH-Client", rev = "d459ebd3f153839074dcb263dd1452b6550126c0" }
 
 anyhow = "1"
 serde = { version = "1", features = ["derive"] }

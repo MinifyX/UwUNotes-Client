@@ -22,7 +22,7 @@ use uwunotes_fs::{read_file, write_file, LargeFile};
 use uwunotes_session::{SessionStore, TrashNote};
 
 use crate::menus::*;
-use crate::session::{self, DocSnapshot, OnDisk, Restored};
+use crate::session::{self, DocSnapshot, OnDisk, RemoteOrigin, Restored};
 use crate::settings::{AppSettings, Appearance};
 
 /// How long after the last keystroke the draft and the session are written.
@@ -47,7 +47,9 @@ pub(crate) struct Doc {
     /// The find bar's marks in this tab's editor, made the first time.
     pub(crate) marks: Option<crate::search_ui::Marks>,
     /// Changed since the last draft was written.
-    draft_stale: bool,
+    pub(crate) draft_stale: bool,
+    /// A file on a server (`remote_ui`); `file` is `None` then.
+    pub(crate) remote: Option<RemoteOrigin>,
 }
 
 impl Doc {
@@ -60,7 +62,7 @@ impl Doc {
     }
 
     fn is_blank(&self, cx: &App) -> bool {
-        self.file.is_none() && !self.dirty && self.text(cx).is_empty()
+        self.file.is_none() && self.remote.is_none() && !self.dirty && self.text(cx).is_empty()
     }
 }
 
@@ -93,6 +95,8 @@ pub struct Notes {
     window_handle: AnyWindowHandle,
     /// A newer version the feed offered, until it is installed.
     offer: Option<uwunotes_update::feed::Offer>,
+    /// Datei › Von Server öffnen…; nothing in it until first used.
+    pub(crate) remote: crate::remote_ui::RemoteState,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -132,6 +136,7 @@ impl Notes {
             saves: 0,
             tab_scroll: ScrollHandle::new(),
             offer: None,
+            remote: Default::default(),
             probe,
             plugins: Default::default(),
             window_handle: window.window_handle(),
@@ -155,6 +160,7 @@ impl Notes {
                     // version, which this one writes into its own folder).
                     draft_stale: doc.dirty,
                     marks: None,
+                    remote: doc.remote,
                 });
             }
             if let Some(active) = restored.active {
@@ -214,7 +220,8 @@ impl Notes {
         let text = std::mem::take(text);
         // shortcut: Cisco configs are recognised by extension only; content
         // detection comes with uwunotes-text (PR #88).
-        let language = uwunotes_editor::language_for(doc.file.as_ref().map(|f| f.path.as_path()), false);
+        let remote_path = doc.remote.as_ref().map(|r| PathBuf::from(&r.path));
+        let language = uwunotes_editor::language_for(doc.file.as_ref().map(|f| f.path.as_path()).or(remote_path.as_deref()), false);
         let settings = AppSettings::get(cx).clone();
         let editor = cx.new(|cx| {
             EditorState::new(window, cx)
@@ -262,7 +269,7 @@ impl Notes {
         cx.notify();
     }
 
-    fn push_doc(&mut self, doc: Doc, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn push_doc(&mut self, doc: Doc, window: &mut Window, cx: &mut Context<Self>) {
         // Opening a file replaces the empty "neu 1" a fresh window starts with.
         if self.docs.len() == 1 && self.docs[0].is_blank(cx) {
             self.docs.clear();
@@ -285,7 +292,7 @@ impl Notes {
 
     fn new_note(&mut self, _: &NewNote, window: &mut Window, cx: &mut Context<Self>) {
         let name = session::untitled_name(self.docs.iter().map(|d| d.name.as_str()));
-        self.docs.push(Doc { id: session::new_id(), name, file: None, body: Body::Parked(String::new()), dirty: false, draft_stale: false, marks: None });
+        self.docs.push(Doc { id: session::new_id(), name, file: None, body: Body::Parked(String::new()), dirty: false, draft_stale: false, marks: None, remote: None });
         self.activate(self.docs.len() - 1, window, cx);
         self.schedule_persist(cx);
     }
@@ -299,7 +306,7 @@ impl Notes {
             session::remember(&mut self.recent, &path);
             self.rebuild_menus(cx);
             let file = OnDisk { path: path.clone(), encoding: "UTF-8".into(), bom: false, eol: Default::default(), stamp: None };
-            let doc = Doc { id: session::new_id(), name: session::file_name(&path), body: Body::Parked(String::new()), file: Some(file), dirty: false, draft_stale: false, marks: None };
+            let doc = Doc { id: session::new_id(), name: session::file_name(&path), body: Body::Parked(String::new()), file: Some(file), dirty: false, draft_stale: false, marks: None, remote: None };
             self.push_doc(doc, window, cx);
             return;
         }
@@ -321,6 +328,7 @@ impl Notes {
                     dirty: false,
                     draft_stale: false,
                     marks: None,
+                    remote: None,
                 };
                 self.push_doc(doc, window, cx);
             }
@@ -359,6 +367,10 @@ impl Notes {
     }
 
     fn reload(&mut self, _: &Reload, window: &mut Window, cx: &mut Context<Self>) {
+        if self.docs[self.active].remote.is_some() {
+            let id = self.docs[self.active].id.clone();
+            return self.reload_remote(id, window, cx);
+        }
         let Some(path) = self.docs[self.active].file.as_ref().map(|f| f.path.clone()) else { return };
         if session::is_large_file(&path) {
             // The large-file view reads the file anew when it is built.
@@ -412,7 +424,7 @@ impl Notes {
                 }
                 session::remember(&mut self.recent, &path);
                 self.status = format!("Gespeichert · {}", path.display()).into();
-                self.saves += 1;
+                self.cheer_saved(cx);
                 self.rebuild_menus(cx);
                 self.schedule_persist(cx);
                 cx.notify();
@@ -426,8 +438,17 @@ impl Notes {
         }
     }
 
+    /// Each save gets its own short Nyu cheer.
+    pub(crate) fn cheer_saved(&mut self, cx: &mut Context<Self>) {
+        self.saves += 1;
+        cx.notify();
+    }
+
     fn save(&mut self, _: &Save, window: &mut Window, cx: &mut Context<Self>) {
-        if self.docs[self.active].file.is_some() {
+        if self.docs[self.active].remote.is_some() {
+            let id = self.docs[self.active].id.clone();
+            self.save_remote(id, false, window, cx);
+        } else if self.docs[self.active].file.is_some() {
             self.save_doc(self.active, cx);
         } else {
             self.save_as_then(self.active, false, window, cx);
@@ -448,7 +469,7 @@ impl Notes {
             .or_else(dirs::document_dir)
             .or_else(dirs::home_dir)
             .unwrap_or_default();
-        let suggested = if doc.file.is_some() { doc.name.clone() } else { format!("{}.txt", doc.name) };
+        let suggested = if doc.file.is_some() || doc.remote.is_some() { doc.name.clone() } else { format!("{}.txt", doc.name) };
         let picked = cx.prompt_for_new_path(&directory, Some(&suggested));
         cx.spawn_in(window, async move |this, cx| {
             let Ok(Ok(Some(path))) = picked.await else { return };
@@ -456,10 +477,15 @@ impl Notes {
                 let Some(ix) = this.docs.iter().position(|d| d.id == id) else { return };
                 let doc = &mut this.docs[ix];
                 // The encoding and line endings stay; only the place changes.
-                let mut file = doc.file.clone().unwrap_or_else(|| OnDisk::new_file(path.clone()));
+                let mut file = doc.file.clone().unwrap_or_else(|| match &doc.remote {
+                    Some(r) => OnDisk { path: path.clone(), encoding: r.encoding.clone(), bom: r.bom, eol: r.eol, stamp: None },
+                    None => OnDisk::new_file(path.clone()),
+                });
                 file.path = path.clone();
                 file.stamp = None;
                 doc.file = Some(file);
+                // A server file saved here becomes this local file.
+                doc.remote = None;
                 doc.name = session::file_name(&path);
                 if this.save_doc(ix, cx) && close {
                     this.remove_doc(ix, window, cx);
@@ -470,12 +496,15 @@ impl Notes {
         .detach();
     }
 
-    fn save_all(&mut self, _: &SaveAll, _: &mut Window, cx: &mut Context<Self>) {
+    fn save_all(&mut self, _: &SaveAll, window: &mut Window, cx: &mut Context<Self>) {
         // Untitled notes stay as they are: they survive as drafts anyway, and a
         // row of "Save as" dialogs is not what anyone wants from this.
         for ix in 0..self.docs.len() {
             if self.docs[ix].dirty && self.docs[ix].file.is_some() {
                 self.save_doc(ix, cx);
+            } else if self.docs[ix].dirty && self.docs[ix].remote.is_some() {
+                let id = self.docs[ix].id.clone();
+                self.save_remote(id, false, window, cx);
             }
         }
     }
@@ -505,6 +534,7 @@ impl Notes {
             this.update_in(cx, |this, window, cx| {
                 let Some(ix) = this.docs.iter().position(|d| d.id == id) else { return };
                 match answer {
+                    0 if this.docs[ix].remote.is_some() => this.save_remote(id.clone(), true, window, cx),
                     0 if this.docs[ix].file.is_some() => {
                         if this.save_doc(ix, cx) {
                             this.remove_doc(ix, window, cx);
@@ -521,7 +551,7 @@ impl Notes {
     }
 
     /// Closes tab `ix` without asking; unsaved text goes to the trash first.
-    fn remove_doc(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn remove_doc(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         if ix >= self.docs.len() {
             return;
         }
@@ -595,7 +625,7 @@ impl Notes {
                     // Not read now: saving checks against nothing, like "Save as".
                     stamp: None,
                 });
-                let doc = Doc { id: session::new_id(), name: note.name, file, body: Body::Parked(note.text), dirty: true, draft_stale: true, marks: None };
+                let doc = Doc { id: session::new_id(), name: note.name, file, body: Body::Parked(note.text), dirty: true, draft_stale: true, marks: None, remote: None };
                 self.push_doc(doc, window, cx);
                 store.delete_trash(&trash_id).ok();
             }
@@ -604,7 +634,7 @@ impl Notes {
 
     // ---- persisting -------------------------------------------------------
 
-    fn schedule_persist(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn schedule_persist(&mut self, cx: &mut Context<Self>) {
         if self.store.is_none() || self.persist_task.is_some() {
             return;
         }
@@ -623,7 +653,9 @@ impl Notes {
     pub fn persist(&mut self, cx: &mut Context<Self>) {
         let Some(store) = self.store.clone() else { return };
         for ix in 0..self.docs.len() {
-            if self.docs[ix].dirty && self.docs[ix].draft_stale {
+            // A server tab keeps a draft even when saved: a restart brings it
+            // back without connecting.
+            if (self.docs[ix].dirty || self.docs[ix].remote.is_some()) && self.docs[ix].draft_stale {
                 let text = self.docs[ix].text(cx);
                 match store.write_draft(&self.docs[ix].id, &text) {
                     Ok(()) => self.docs[ix].draft_stale = false,
@@ -633,7 +665,7 @@ impl Notes {
         }
         let active = self.docs.get(self.active).map_or("", |d| d.id.as_str());
         let (stored, drafts) = session::snapshot(
-            self.docs.iter().map(|d| DocSnapshot { id: &d.id, name: &d.name, file: d.file.as_ref(), dirty: d.dirty }),
+            self.docs.iter().map(|d| DocSnapshot { id: &d.id, name: &d.name, file: d.file.as_ref(), remote: d.remote.as_ref(), dirty: d.dirty }),
             active,
             &self.recent,
         );
@@ -806,6 +838,15 @@ impl Notes {
         if !self.status.is_empty() {
             return self.status.clone();
         }
+        if let Some(remote) = self.docs.get(self.active).and_then(|d| d.remote.as_ref()) {
+            let eol = match remote.eol {
+                uwunotes_fs::Eol::Crlf => "CRLF",
+                uwunotes_fs::Eol::Cr => "CR",
+                uwunotes_fs::Eol::Lf => "LF",
+            };
+            let root = if remote.sudo { " · als root" } else { "" };
+            return format!("{}:{}{root} · {}{} · {eol}", remote.host_name, remote.path, remote.encoding, if remote.bom { " mit BOM" } else { "" }).into();
+        }
         match self.docs.get(self.active).and_then(|d| d.file.as_ref()) {
             Some(file) => {
                 let eol = match file.eol {
@@ -904,7 +945,7 @@ impl Render for Notes {
         }
         // Nyu sleeps on an empty note, in the corner, never over the text.
         // An untitled note nobody has typed in yet is empty by definition.
-        let empty = doc.file.is_none() && !doc.dirty;
+        let empty = doc.file.is_none() && doc.remote.is_none() && !doc.dirty;
         let body: Option<AnyView> = match &doc.body {
             Body::Live(pane, _) => Some(pane.clone().into()),
             Body::Large(view) => Some(view.clone().into()),
@@ -916,12 +957,14 @@ impl Render for Notes {
         let find_bar = self.find.open.then(|| self.render_find_bar(cx).into_any_element());
         let results = self.render_results(cx).map(|r| r.into_any_element());
         let panels = crate::plugins::panels(&self.plugins, cx);
+        let remote = self.render_remote(cx);
         let root = v_flex()
             .size_full()
             .bg(background)
             .text_color(foreground)
             .on_action(cx.listener(Self::new_note))
             .on_action(cx.listener(Self::open))
+            .on_action(cx.listener(Self::open_remote))
             .on_action(cx.listener(Self::open_recent))
             .on_action(cx.listener(Self::clear_recent))
             .on_action(cx.listener(Self::reload))
@@ -979,6 +1022,7 @@ impl Render for Notes {
                     }),
             )
             .children(results)
+            .children(remote)
             .children(panels)
             .child(
                 StatusBar::new()

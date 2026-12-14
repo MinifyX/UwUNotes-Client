@@ -18,6 +18,7 @@ actions!(
     [
         NewNote,
         Open,
+        OpenRemote,
         Save,
         SaveAs,
         SaveAll,
@@ -81,6 +82,7 @@ pub fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new(m!("n"), NewNote, None),
         KeyBinding::new(m!("o"), Open, None),
+        KeyBinding::new(m!("alt-o"), OpenRemote, None),
         KeyBinding::new(m!("s"), Save, None),
         KeyBinding::new(m!("alt-s"), SaveAs, None),
         KeyBinding::new(m!("shift-s"), SaveAll, None),
@@ -122,6 +124,7 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
     let mut file = vec![
         MenuItem::action("Neu", NewNote),
         MenuItem::action("Öffnen…", Open),
+        MenuItem::action("Von Server öffnen…", OpenRemote),
         MenuItem::submenu(Menu::new("Zuletzt geöffnet").items(recent_items)),
         MenuItem::action("Neu laden", Reload),
         MenuItem::separator(),

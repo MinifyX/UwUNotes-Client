@@ -17,6 +17,7 @@ mod instance;
 mod menus;
 mod notes;
 mod plugins;
+mod remote_ui;
 mod search_ui;
 mod session;
 mod settings;

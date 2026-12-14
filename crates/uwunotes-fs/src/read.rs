@@ -140,24 +140,44 @@ pub fn read_file(path: &Path, forced: Option<&str>) -> FsResult<LoadedFile> {
         });
     }
 
+    decode_bytes(
+        display_path(path),
+        &bytes,
+        stamp_from_metadata(&metadata),
+        forced,
+    )
+}
+
+/// Decodes bytes that were read elsewhere — a file on a server — exactly the way
+/// [`read_file`] decodes a local one. `display_path` is what errors and the
+/// page see; `stamp` travels along unchanged.
+pub fn decode_bytes(
+    display_path: String,
+    bytes: &[u8],
+    stamp: FileStamp,
+    forced: Option<&str>,
+) -> FsResult<LoadedFile> {
     let detected = match forced {
         Some(label) => {
             let encoding = encoding::by_label(label).ok_or_else(|| {
-                FsError::encoding(Some(path), format!("Unknown encoding label: {label}"))
+                FsError::encoding(
+                    Some(Path::new(&display_path)),
+                    format!("Unknown encoding label: {label}"),
+                )
             })?;
             // A forced encoding still has to agree with the bytes about the
             // BOM, or re-saving would either duplicate it or drop it.
-            let bom = encoding::bom_encoding(&bytes).is_some_and(|(marked, _)| marked == encoding);
+            let bom = encoding::bom_encoding(bytes).is_some_and(|(marked, _)| marked == encoding);
             Detected {
                 encoding,
                 bom,
                 source: EncodingSource::Forced,
             }
         }
-        None => encoding::detect(&bytes),
+        None => encoding::detect(bytes),
     };
 
-    let (decoded, lossy) = encoding::decode(&bytes, detected.encoding, detected.bom);
+    let (decoded, lossy) = encoding::decode(bytes, detected.encoding, detected.bom);
     let (eol, mixed_eol) = encoding::detect_eol(&decoded);
     let text = encoding::normalise(&decoded);
 
@@ -167,13 +187,13 @@ pub fn read_file(path: &Path, forced: Option<&str>) -> FsResult<LoadedFile> {
     let binary = !looks_like_utf16 && bytes.iter().take(BINARY_SNIFF_BYTES).any(|byte| *byte == 0);
 
     Ok(LoadedFile {
-        path: display_path(path),
+        path: display_path,
         text,
         encoding: detected.encoding.name().to_owned(),
         bom: detected.bom,
         eol,
         mixed_eol,
-        stamp: stamp_from_metadata(&metadata),
+        stamp,
         lossy,
         binary,
         encoding_source: detected.source,
