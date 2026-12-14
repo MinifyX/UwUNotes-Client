@@ -22,7 +22,6 @@ uwunotes-search = { path = "crates/uwunotes-search" }
 uwunotes-run = { path = "crates/uwunotes-run" }
 uwunotes-session = { path = "crates/uwunotes-session" }
 uwunotes-update = { path = "crates/uwunotes-update" }
-uwunotes-remote = { path = "crates/uwunotes-remote" }
 
 # Files on servers (crates/uwunotes-remote): UwUSSH's own SSH/SFTP engine, its
 # store of servers and keys, and its UwULock sign-in, so Notes reaches exactly

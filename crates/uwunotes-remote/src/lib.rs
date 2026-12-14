@@ -34,6 +34,7 @@ pub use error::{RemoteError, RemoteResult};
 pub use files::{
     RemoteEntry, RemoteListing, RemoteLoaded, RemoteSaved, RemoteStamp, RemoteWriteMeta,
 };
+pub use uwussh_core::EntryKind;
 pub use uwussh_sync::lock::TwoFactorMethod;
 
 /// Everything Notes keeps about servers while it runs.

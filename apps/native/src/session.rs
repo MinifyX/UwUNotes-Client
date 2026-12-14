@@ -42,6 +42,34 @@ impl OnDisk {
     }
 }
 
+/// Where a tab on a server comes from (`remote_ui`). Kept in the session
+/// document's `extra` as `remote`, in the Tauri version's shape, so its server
+/// tabs come over too. Encoding, BOM and line endings travel in the document's
+/// own fields.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemoteOrigin {
+    pub host_id: uuid::Uuid,
+    pub host_name: String,
+    pub path: String,
+    pub sudo: bool,
+    /// What the tab last read or wrote; `None` saves without the check.
+    pub stamp: Option<uwunotes_remote::RemoteStamp>,
+    #[serde(skip)]
+    pub encoding: String,
+    #[serde(skip)]
+    pub bom: bool,
+    #[serde(skip)]
+    pub eol: Eol,
+}
+
+impl RemoteOrigin {
+    /// The file's name, for the tab.
+    pub fn name(&self) -> String {
+        self.path.rsplit('/').find(|part| !part.is_empty()).unwrap_or(&self.path).to_owned()
+    }
+}
+
 /// One tab as the session gave it back.
 #[derive(Debug)]
 pub struct RestoredDoc {
@@ -50,6 +78,7 @@ pub struct RestoredDoc {
     pub file: Option<OnDisk>,
     pub text: String,
     pub dirty: bool,
+    pub remote: Option<RemoteOrigin>,
 }
 
 pub struct Restored {
@@ -89,7 +118,14 @@ pub fn restore(store: &SessionStore) -> Option<Restored> {
             eol: stored.eol,
             stamp: stored.stamp,
         });
-        let draft = if stored.dirty {
+        // A server tab always has a draft: the start never goes on the network.
+        let remote = stored.extra.get("remote").and_then(|value| serde_json::from_value::<RemoteOrigin>(value.clone()).ok()).map(|mut origin| {
+            origin.encoding = stored.encoding.clone();
+            origin.bom = stored.bom;
+            origin.eol = stored.eol;
+            origin
+        });
+        let draft = if stored.dirty || remote.is_some() {
             match store.read_draft(&stored.doc_id) {
                 Ok(draft) => draft,
                 Err(error) => {
@@ -101,8 +137,15 @@ pub fn restore(store: &SessionStore) -> Option<Restored> {
         } else {
             None
         };
+        if let Some(origin) = remote {
+            match draft {
+                Some(text) => docs.push(RestoredDoc { id: stored.doc_id.clone(), name: stored.name.clone(), file: None, text, dirty: stored.dirty, remote: Some(origin) }),
+                None => eprintln!("uwunotes: {} from {} has no draft; open it again", stored.name, origin.host_name),
+            }
+            continue;
+        }
         let doc = match (draft, file) {
-            (Some(text), file) => Some(RestoredDoc { id: stored.doc_id.clone(), name: stored.name.clone(), file, text, dirty: true }),
+            (Some(text), file) => Some(RestoredDoc { id: stored.doc_id.clone(), name: stored.name.clone(), file, text, dirty: true, remote: None }),
             // A large file comes back as its path; the tab shows it read-only.
             (None, Some(file)) if is_large_file(&file.path) => Some(RestoredDoc {
                 id: stored.doc_id.clone(),
@@ -110,6 +153,7 @@ pub fn restore(store: &SessionStore) -> Option<Restored> {
                 text: String::new(),
                 dirty: false,
                 file: Some(file),
+                remote: None,
             }),
             (None, Some(file)) => read_file(&file.path, None).ok().map(|loaded| RestoredDoc {
                 id: stored.doc_id.clone(),
@@ -123,10 +167,11 @@ pub fn restore(store: &SessionStore) -> Option<Restored> {
                     eol: loaded.eol,
                     stamp: Some(loaded.stamp),
                 }),
+                remote: None,
             }),
             // An untitled note that was empty when the session was written.
             (None, None) if !stored.dirty => {
-                Some(RestoredDoc { id: stored.doc_id.clone(), name: stored.name.clone(), file: None, text: String::new(), dirty: false })
+                Some(RestoredDoc { id: stored.doc_id.clone(), name: stored.name.clone(), file: None, text: String::new(), dirty: false, remote: None })
             }
             (None, None) => None,
         };
@@ -145,6 +190,7 @@ pub struct DocSnapshot<'a> {
     pub id: &'a str,
     pub name: &'a str,
     pub file: Option<&'a OnDisk>,
+    pub remote: Option<&'a RemoteOrigin>,
     pub dirty: bool,
 }
 
@@ -154,16 +200,25 @@ pub fn snapshot<'a>(docs: impl IntoIterator<Item = DocSnapshot<'a>>, active: &st
     let mut drafts = HashSet::new();
     for doc in docs {
         tabs.push(doc.id.to_owned());
-        if doc.dirty {
+        if doc.dirty || doc.remote.is_some() {
             drafts.insert(doc.id.to_owned());
         }
+        let mut extra = serde_json::Map::new();
+        if let Some(origin) = doc.remote {
+            extra.insert("remote".into(), serde_json::to_value(origin).unwrap_or_default());
+        }
+        let (encoding, bom, eol) = match (doc.file, doc.remote) {
+            (Some(f), _) => (f.encoding.clone(), f.bom, f.eol),
+            (None, Some(r)) => (r.encoding.clone(), r.bom, r.eol),
+            (None, None) => ("UTF-8".into(), false, Eol::default()),
+        };
         documents.push(SessionDocument {
             doc_id: doc.id.to_owned(),
             path: doc.file.map(|f| f.path.to_string_lossy().into_owned()),
             name: doc.name.to_owned(),
-            encoding: doc.file.map_or_else(|| "UTF-8".into(), |f| f.encoding.clone()),
-            bom: doc.file.is_some_and(|f| f.bom),
-            eol: doc.file.map_or_else(Eol::default, |f| f.eol),
+            encoding,
+            bom,
+            eol,
             language: None,
             // shortcut: caret and scroll position are not kept yet; the editor
             // core (N4) owns them and adds them here.
@@ -171,7 +226,7 @@ pub fn snapshot<'a>(docs: impl IntoIterator<Item = DocSnapshot<'a>>, active: &st
             scroll_top: 0.0,
             dirty: doc.dirty,
             stamp: doc.file.and_then(|f| f.stamp),
-            extra: Default::default(),
+            extra,
         });
     }
     let session = StoredSession {
@@ -242,9 +297,9 @@ mod tests {
 
         let on_disk = OnDisk::new_file(file.clone());
         let docs = [
-            DocSnapshot { id: "a", name: "neu 1", file: None, dirty: true },
-            DocSnapshot { id: "b", name: "todo.txt", file: Some(&on_disk), dirty: false },
-            DocSnapshot { id: "c", name: "neu 2", file: None, dirty: false },
+            DocSnapshot { id: "a", name: "neu 1", file: None, remote: None, dirty: true },
+            DocSnapshot { id: "b", name: "todo.txt", file: Some(&on_disk), remote: None, dirty: false },
+            DocSnapshot { id: "c", name: "neu 2", file: None, remote: None, dirty: false },
         ];
         let (session, drafts) = snapshot(docs, "b", &["/x".to_owned()]);
         assert_eq!(drafts, HashSet::from(["a".to_owned()]));
@@ -261,13 +316,43 @@ mod tests {
     }
 
     #[test]
+    fn server_tabs_come_back_from_their_draft() {
+        let data = tempfile::tempdir().unwrap();
+        let store = SessionStore::new(data.path());
+        let origin = RemoteOrigin {
+            host_id: uuid::Uuid::nil(),
+            host_name: "web1".into(),
+            path: "/etc/hosts".into(),
+            sudo: true,
+            stamp: None,
+            encoding: "windows-1252".into(),
+            bom: false,
+            eol: Eol::Crlf,
+        };
+        let docs = [DocSnapshot { id: "r", name: "hosts", file: None, remote: Some(&origin), dirty: false }];
+        let (session, drafts) = snapshot(docs, "r", &[]);
+        // Clean, and still a draft: the start never connects.
+        assert_eq!(drafts, HashSet::from(["r".to_owned()]));
+        store.write_draft("r", "127.0.0.1 localhost\n").unwrap();
+        store.save(&session).unwrap();
+
+        let restored = restore(&store).unwrap();
+        let doc = &restored.docs[0];
+        let back = doc.remote.as_ref().unwrap();
+        assert_eq!((back.host_name.as_str(), back.path.as_str(), back.sudo), ("web1", "/etc/hosts", true));
+        assert_eq!((back.encoding.as_str(), back.eol), ("windows-1252", Eol::Crlf));
+        assert_eq!((doc.text.as_str(), doc.dirty), ("127.0.0.1 localhost\n", false));
+        assert_eq!(origin.name(), "hosts");
+    }
+
+    #[test]
     fn a_dirty_note_without_its_draft_is_dropped_and_a_missing_file_too() {
         let data = tempfile::tempdir().unwrap();
         let store = SessionStore::new(data.path());
         let gone = OnDisk::new_file(data.path().join("gone.txt"));
         let docs = [
-            DocSnapshot { id: "a", name: "neu 1", file: None, dirty: true },
-            DocSnapshot { id: "b", name: "gone.txt", file: Some(&gone), dirty: false },
+            DocSnapshot { id: "a", name: "neu 1", file: None, remote: None, dirty: true },
+            DocSnapshot { id: "b", name: "gone.txt", file: Some(&gone), remote: None, dirty: false },
         ];
         store.save(&snapshot(docs, "a", &[]).0).unwrap();
         assert!(restore(&store).unwrap().docs.is_empty());

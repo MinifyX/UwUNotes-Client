@@ -3,6 +3,16 @@
 Stand 12.12.2026, Branch `feat/sftp`. Ersatz für NppFTP: Datei auf einem Server öffnen, bearbeiten, speichern wie lokal.
 Zugänge kommen aus UwULock (Suite-Space `ssh`, dieselben Server wie in UwUSSH). Nur SFTP.
 
+> **Stand 14.12.2026: native App.** Die Tauri-Anbindung (§5, §7, §8) aus `feat/sftp` wurde nicht übernommen, weil
+> `apps/native` die Tauri-App ersetzt. Das Crate `uwunotes-remote` ist unverändert. In `apps/native/src/remote_ui.rs`:
+> Datei › „Von Server öffnen…“ (Strg+Alt+O) öffnet ein Panel über der Statuszeile (Anmeldung mit 2FA, Serverliste,
+> Ordner, Pfadfeld, „als root (sudo)“). Speichern fragt bei `permission` nach sudo, bei `changed` nach Überschreiben /
+> Server-Version laden / Server-Version in neuem Tab, bei `unmappable` nach UTF-8. Host-Key, Passwort, Passphrase und
+> sudo-Passwort werden gefragt und der Vorgang danach wiederholt. tokio-Runtime und Store entstehen beim ersten Gebrauch,
+> nie beim Start. Server-Tabs liegen im Session-Dokument unter `extra.remote` (gleiche Form wie bei Tauri) und haben
+> immer einen Entwurf; der Start verbindet nie. Der Store liegt im nativen Datenordner (`app.uwunotes.native/remote`),
+> die erste Nutzung braucht also eine eigene Anmeldung.
+
 ## 1. Entscheidungen
 
 | Thema                                                                       | Entscheidung                                                                                                                                                                                                                                                                             | Grund                                                                                                                                                                                                                                                                                                                                                                                                   |

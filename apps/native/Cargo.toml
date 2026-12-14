@@ -45,6 +45,13 @@ async-channel = "2"
 dirs = "6"
 # Feed, release key and signature check: shared with the Tauri app.
 uwunotes-update = { path = "../../crates/uwunotes-update" }
+# Files on servers (Datei › Von Server öffnen…): SFTP and the UwULock sign-in,
+# docs/remote-files.md. Its SSH engine is async on tokio; the runtime starts
+# the first time a server is used, never at start.
+uwunotes-remote = { path = "../../crates/uwunotes-remote" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
+uuid = { version = "1", features = ["serde"] }
+zeroize = "1"
 # Fetching the feed and the update. rustls and ring are in the build already.
 ureq = "2"
 memory-stats = "1"

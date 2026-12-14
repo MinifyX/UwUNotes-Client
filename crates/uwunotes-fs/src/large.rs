@@ -164,7 +164,7 @@ impl LargeFile {
             for newline in memchr::memchr_iter(b'\n', buffer) {
                 self.newlines += 1;
                 self.last_line_start = self.indexed + newline as u64 + 1;
-                if self.newlines % LINES_PER_CHECKPOINT == 0 {
+                if self.newlines.is_multiple_of(LINES_PER_CHECKPOINT) {
                     self.checkpoints.push(self.last_line_start);
                 }
             }
