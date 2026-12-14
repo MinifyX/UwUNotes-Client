@@ -301,7 +301,7 @@ impl Notes {
             session::remember(&mut self.recent, &path);
             self.rebuild_menus(cx);
             let file = OnDisk { path: path.clone(), encoding: "UTF-8".into(), bom: false, eol: Default::default(), stamp: None };
-            let doc = Doc { id: session::new_id(), name: session::file_name(&path), body: Body::Parked(String::new()), file: Some(file), dirty: false, draft_stale: false };
+            let doc = Doc { id: session::new_id(), name: session::file_name(&path), body: Body::Parked(String::new()), file: Some(file), dirty: false, draft_stale: false, marks: None };
             self.push_doc(doc, window, cx);
             return;
         }
