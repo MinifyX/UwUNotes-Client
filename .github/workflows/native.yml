@@ -9,7 +9,13 @@ on:
     paths:
       ['apps/native/**', 'crates/**', 'scripts/bench-native.mjs', '.github/workflows/native.yml']
   pull_request:
-    paths: ['apps/native/**', 'scripts/bench-native.mjs', '.github/workflows/native.yml']
+    paths:
+      [
+        'apps/native/**',
+        'crates/uwunotes-editor/**',
+        'scripts/bench-native.mjs',
+        '.github/workflows/native.yml',
+      ]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -23,6 +29,42 @@ env:
   CARGO_INCREMENTAL: '0'
 
 jobs:
+  # The editor crate: its plain-Rust tests anywhere, its GPUI side where GPUI builds.
+  editor-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: crates/uwunotes-editor
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
+      - run: cargo fmt --check && cargo test --locked
+        working-directory: crates/uwunotes-editor
+
+  editor-gpui:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
+        with:
+          toolchain: stable
+          components: clippy
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: crates/uwunotes-editor
+          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
+      - run: cargo clippy --locked --features gpui -- -D warnings
+        working-directory: crates/uwunotes-editor
+
   windows:
     runs-on: windows-latest
     timeout-minutes: 60
@@ -48,9 +90,29 @@ jobs:
       - run: node scripts/bench-native.mjs apps/native/target/release/uwunotes.exe 11
         env:
           RUST_LOG: info
-          RUST_BACKTRACE: "1"
+          RUST_BACKTRACE: '1'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: uwunotes-native-windows-x64
           path: apps/native/target/release/uwunotes.exe
           retention-days: 7
+      # A picture of the window for review: two files open, the system's light theme.
+      - name: Screenshot
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $app = Start-Process apps/native/target/release/uwunotes.exe -ArgumentList 'README.md','apps/native/src/main.rs' -PassThru
+          Start-Sleep -Seconds 5
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+          $bitmap.Save("$PWD\native-screenshot.png")
+          Stop-Process -Id $app.Id
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: uwunotes-native-screenshot
+          path: native-screenshot.png
+          retention-days: 7
+          if-no-files-found: ignore

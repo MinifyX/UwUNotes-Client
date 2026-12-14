@@ -260,7 +260,7 @@ impl Notes {
     // ---- opening and closing the bar -------------------------------------
 
     fn open_bar(&mut self, mode: BarMode, window: &mut Window, cx: &mut Context<Self>) {
-        let selected = self.active_editor().map(|editor| editor.read(cx).selected_text().to_string()).unwrap_or_default();
+        let selected = self.active_editor(cx).map(|editor| editor.read(cx).selected_text().to_string()).unwrap_or_default();
         self.find.open = true;
         self.find.mode = mode;
         // A selection on one line is what the user wants to find; Notepad++
@@ -274,7 +274,7 @@ impl Notes {
                 self.find.folder_input.update(cx, |input, cx| input.set_value(folder.display().to_string(), window, cx));
             }
         }
-        self.find.anchor = self.active_editor().map(|editor| editor.read(cx).selected_range().start);
+        self.find.anchor = self.active_editor(cx).map(|editor| editor.read(cx).selected_range().start);
         self.find.query_input.update(cx, |input, cx| {
             input.focus(window, cx);
             input.select_all(window, cx);
@@ -309,7 +309,7 @@ impl Notes {
     pub fn close_find(&mut self, _: &CloseFind, window: &mut Window, cx: &mut Context<Self>) {
         self.find.open = false;
         self.clear_marks(cx);
-        if let Some(editor) = self.active_editor() {
+        if let Some(editor) = self.active_editor(cx) {
             editor.update(cx, |editor, cx| editor.focus(window, cx));
         }
         cx.notify();
@@ -378,7 +378,7 @@ impl Notes {
 
     fn update_info(&mut self, cx: &mut Context<Self>) {
         let total = self.find.matches.len();
-        let selection = self.active_editor().map(|e| e.read(cx).selected_range());
+        let selection = self.active_editor(cx).map(|e| e.read(cx).selected_range());
         let current = selection.and_then(|s| self.find.matches.iter().position(|m| *m == s));
         self.find.info = match (total, current) {
             (0, _) if self.find.query_input.read(cx).value().is_empty() => "".into(),
@@ -395,7 +395,8 @@ impl Notes {
             (theme.warning.opacity(0.35), theme.warning)
         };
         let Some(doc) = self.docs.get_mut(self.active) else { return };
-        let Body::Live(editor, _) = &doc.body else { return };
+        let Body::Live(pane, _) = &doc.body else { return };
+        let editor = pane.read(cx).state.clone();
         let ranges: Vec<RangeDecoration> = self
             .find
             .matches
@@ -436,7 +437,7 @@ impl Notes {
 
     fn select_match(&mut self, ix: usize, cx: &mut Context<Self>) {
         let Some(range) = self.find.matches.get(ix).cloned() else { return };
-        if let Some(editor) = self.active_editor() {
+        if let Some(editor) = self.active_editor(cx) {
             editor.update(cx, |editor, cx| editor.set_selected_range(range, cx));
         }
         self.update_info(cx);
@@ -448,7 +449,7 @@ impl Notes {
             self.open_bar(BarMode::Find, window, cx);
         }
         self.refresh_matches(cx);
-        let Some(selection) = self.active_editor().map(|e| e.read(cx).selected_range()) else { return };
+        let Some(selection) = self.active_editor(cx).map(|e| e.read(cx).selected_range()) else { return };
         match find::next_match(&self.find.matches, &selection, backwards) {
             Some(ix) => {
                 let wrapped = if backwards { self.find.matches[ix].start >= selection.start } else { self.find.matches[ix].start < selection.start };
@@ -479,7 +480,7 @@ impl Notes {
             return;
         }
         let selections = self.find.matches.iter().map(|m| (m.clone(), false)).collect();
-        if let Some(editor) = self.active_editor() {
+        if let Some(editor) = self.active_editor(cx) {
             editor.update(cx, |editor, cx| {
                 editor.set_selections(selections, cx);
                 editor.focus(window, cx);
@@ -494,7 +495,7 @@ impl Notes {
     pub fn replace_next(&mut self, _: &ReplaceNext, window: &mut Window, cx: &mut Context<Self>) {
         let query = self.find.query(cx);
         let Ok(Some(search)) = query.compile() else { return };
-        let Some(editor) = self.active_editor() else { return };
+        let Some(editor) = self.active_editor(cx) else { return };
         let (text, selection) = editor.read_with(cx, |e, _| (e.value().to_string(), e.selected_range()));
         self.refresh_matches(cx);
         // The selection is a match: replace it, then go on. Otherwise only go
@@ -522,7 +523,7 @@ impl Notes {
         };
         let template = self.find.replacement(cx);
         let preserve_case = self.find.preserve_case;
-        let Some(editor) = self.active_editor() else { return };
+        let Some(editor) = self.active_editor(cx) else { return };
         let text = editor.read(cx).value().to_string();
         let (new_text, count) = find::replace_all(&text, &search, &template, preserve_case);
         if count > 0 && new_text != text {
@@ -551,7 +552,8 @@ impl Notes {
                 continue;
             }
             self.make_live(ix, window, cx);
-            if let Body::Live(editor, _) = &self.docs[ix].body {
+            if let Body::Live(pane, _) = &self.docs[ix].body {
+                let editor = pane.read(cx).state.clone();
                 editor.update(cx, |editor, cx| editor.replace_all(new_text, window, cx));
             }
             let id = self.docs[ix].id.clone();
@@ -784,7 +786,7 @@ impl Notes {
         if ix != self.active {
             self.activate(ix, window, cx);
         }
-        let Some(editor) = self.active_editor() else { return };
+        let Some(editor) = self.active_editor(cx) else { return };
         let text = editor.read(cx).value().to_string();
         let range = find::locate(&text, search.as_ref(), hit.line, hit.ordinal);
         editor.update(cx, |editor, cx| {
@@ -1062,8 +1064,8 @@ impl Notes {
         let doc = self.docs.get(self.active)?;
         let text = doc.text(cx);
         let from = match &doc.body {
-            Body::Live(editor, _) => editor.read(cx).selected_range().start,
-            Body::Parked(_) => 0,
+            Body::Live(pane, _) => pane.read(cx).state.read(cx).selected_range().start,
+            Body::Parked(_) | Body::Large(_) => 0,
         };
         find::replace_preview(&text, &search, &self.find.replacement(cx), from, self.find.preserve_case)
     }

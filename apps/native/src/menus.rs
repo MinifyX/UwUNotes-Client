@@ -6,6 +6,10 @@
 
 use gpui_kit::component::input::{Copy, Cut, Delete, Paste, Redo, SelectAll, Undo};
 use gpui_kit::*;
+use uwunotes_editor::view::{
+    FoldAll, FoldLevel1, FoldLevel2, FoldLevel3, FoldLevel4, SelectAllOccurrences, SelectNextOccurrence,
+    UnfoldAll,
+};
 
 use crate::settings::{Appearance, NyuMode, Settings};
 
@@ -48,6 +52,8 @@ actions!(
         NextResult,
         PreviousResult,
         CloseFind,
+        CheckUpdates,
+        InstallUpdate,
     ]
 );
 
@@ -159,6 +165,8 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
             MenuItem::action("Löschen", Delete),
             MenuItem::separator(),
             MenuItem::action("Alles markieren", SelectAll),
+            MenuItem::action("Nächstes Vorkommen auswählen", SelectNextOccurrence),
+            MenuItem::action("Alle Vorkommen auswählen", SelectAllOccurrences),
         ]),
         Menu::new("Suchen").items([
             MenuItem::action("Suchen…", Find),
@@ -181,6 +189,16 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
             MenuItem::action("Zeilenumbruch", ToggleSoftWrap).checked(settings.soft_wrap),
             MenuItem::action("Zeilennummern", ToggleLineNumbers).checked(settings.line_numbers),
             MenuItem::separator(),
+            MenuItem::submenu(Menu::new("Falten").items([
+                MenuItem::action("Alles zuklappen", FoldAll),
+                MenuItem::action("Alles aufklappen", UnfoldAll),
+                MenuItem::separator(),
+                MenuItem::action("Ebene 1 zuklappen", FoldLevel1),
+                MenuItem::action("Ebene 2 zuklappen", FoldLevel2),
+                MenuItem::action("Ebene 3 zuklappen", FoldLevel3),
+                MenuItem::action("Ebene 4 zuklappen", FoldLevel4),
+            ])),
+            MenuItem::separator(),
             MenuItem::submenu(Menu::new("Design").items(appearance)),
             MenuItem::submenu(Menu::new("Nyu").items(nyu)),
             MenuItem::separator(),
@@ -193,7 +211,12 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
     }
     menus.extend([
         Menu::new("Plugins").items([MenuItem::action("Noch keine Plugins", About).disabled(true)]),
-        Menu::new("Hilfe").items([MenuItem::action("Über UwUNotes", About)]),
+        Menu::new("Hilfe").items([
+            MenuItem::action("Nach Updates suchen…", CheckUpdates),
+            MenuItem::action("Update installieren", InstallUpdate),
+            MenuItem::separator(),
+            MenuItem::action("Über UwUNotes", About),
+        ]),
     ]);
     menus
 }

@@ -1,7 +1,9 @@
 [package]
 name = "uwunotes-native"
 description = "UwUNotes as a native app (GPUI): first cut"
-version = "0.0.0"
+# Kept equal to apps/desktop and apps/setup: the setup refuses a payload
+# of another version, and the updater compares against this one.
+version = "0.9.0"
 edition = "2021"
 license = "GPL-3.0-only"
 publish = false
@@ -12,11 +14,17 @@ path = "src/main.rs"
 
 [workspace]
 
+# The icon in the executable, which Explorer, the taskbar and the setup's
+# registry entries show. GPUI already builds with embed-resource.
+[build-dependencies]
+embed-resource = "3"
+
 [dependencies]
 # Pinned exactly: GPUI is pre-1.0 and changes with Zed. Updates are deliberate.
 gpui-kit = { version = "=0.13.0", features = ["tree-sitter-html", "tree-sitter-css", "tree-sitter-javascript"] }
 # UwUSuite for GPUI: tokens, fonts, icons, components. A branch until its first release.
 uwu-gpui = { git = "https://github.com/MinifyX/UwUSuite-Design", branch = "feat/uwu-gpui" }
+uwunotes-editor = { path = "../../crates/uwunotes-editor", features = ["gpui"] }
 uwunotes-fs = { path = "../../crates/uwunotes-fs" }
 uwunotes-opened = { path = "../../crates/uwunotes-opened" }
 uwunotes-search = { path = "../../crates/uwunotes-search" }
@@ -27,6 +35,10 @@ uwunotes-text = { path = "../../crates/uwunotes-text" }
 # and the system's data folder.
 async-channel = "2"
 dirs = "6"
+# Feed, release key and signature check: shared with the Tauri app.
+uwunotes-update = { path = "../../crates/uwunotes-update" }
+# Fetching the feed and the update. rustls and ring are in the build already.
+ureq = "2"
 memory-stats = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

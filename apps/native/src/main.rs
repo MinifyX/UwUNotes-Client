@@ -1,3 +1,6 @@
+// A release build is a window, not a console program: no black box beside it on Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! UwUNotes, native.
 //!
 //! One window with tabs, the classic menu bar and settings. Every tab, saved or
@@ -17,6 +20,11 @@ mod search_ui;
 mod session;
 mod settings;
 mod settings_window;
+mod update;
+
+mod nyu_files {
+    include!(concat!(env!("OUT_DIR"), "/nyu_files.rs"));
+}
 
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -90,8 +98,22 @@ fn main() {
         // UwUSuite theme, fonts and the kit's widgets in UwU colours.
         uwu_gpui::init(cx);
         probe_mark("uwu");
+        uwu_gpui::nyu::set_mode(settings.value.nyu.to_uwu(), cx);
+        // The painted poses are private: a `nyu/` folder beside the executable
+        // wins (to try new ones), else those a release build embedded
+        // (build.rs, UWUNOTES_NYU_DIR); with neither there is simply no Nyu.
+        let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("nyu")));
+        let poses = match beside.filter(|dir| dir.is_dir()) {
+            Some(dir) => Some(uwu_gpui::NyuPoses::dir(dir)),
+            None if nyu_files::EMBEDDED => Some(uwu_gpui::NyuPoses::embedded(nyu_files::file)),
+            None => None,
+        };
+        if let Some(poses) = poses {
+            uwu_gpui::nyu::set_poses(poses.app(uwu_gpui::NyuPose::Notiz), cx);
+        }
         cx.set_global(settings);
         menus::bind_keys(cx);
+        uwunotes_editor::view::init(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.on_action(|_: &ToggleSoftWrap, cx| AppSettings::update(cx, |s| s.soft_wrap = !s.soft_wrap));
         cx.on_action(|_: &ToggleLineNumbers, cx| AppSettings::update(cx, |s| s.line_numbers = !s.line_numbers));
