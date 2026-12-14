@@ -30,6 +30,9 @@ pub const UNINSTALL_EXE: &str = "uninstall.exe";
 /// the id Windows groups its taskbar button under.
 pub const APP_ID: &str = "app.uwunotes.desktop";
 const SHORTCUT: &str = "UwUNotes.lnk";
+/// Start menu search only matches word beginnings: with the space, "notes"
+/// finds it. Its comment is not searched (tried on Windows 11, 14.12.2026).
+const START_SHORTCUT: &str = "UwU Notes.lnk";
 const PRODUCT: &str = "UwUNotes";
 const PUBLISHER: &str = "UwUNotes";
 const HOMEPAGE: &str = "https://github.com/MinifyX/UwUNotes-Client";
@@ -440,8 +443,10 @@ pub fn install(
         description: "UwUNotes",
         app_id: APP_ID,
     };
-    system::create_shortcut(&layout.start_menu.join(SHORTCUT), &shortcut)
+    system::create_shortcut(&layout.start_menu.join(START_SHORTCUT), &shortcut)
         .map_err(SetupError::other)?;
+    // An older setup named it UwUNotes.lnk: one entry in the Start menu, not two.
+    let _ = std::fs::remove_file(layout.start_menu.join(SHORTCUT));
     let on_desktop = layout.desktop.join(SHORTCUT);
     if options.desktop_shortcut {
         system::create_shortcut(&on_desktop, &shortcut).map_err(SetupError::other)?;
@@ -649,6 +654,7 @@ pub fn uninstall(
     report.at(Step::Preparing, 1.0);
 
     report.at(Step::Shortcuts, 0.0);
+    let _ = std::fs::remove_file(layout.start_menu.join(START_SHORTCUT));
     let _ = std::fs::remove_file(layout.start_menu.join(SHORTCUT));
     let _ = std::fs::remove_file(layout.desktop.join(SHORTCUT));
     report.at(Step::Shortcuts, 1.0);
@@ -802,7 +808,7 @@ mod tests {
             "the setup becomes the uninstaller"
         );
         assert!(!folder.join(INCOMING_APP).exists(), "nothing half-written");
-        assert!(layout.start_menu.join(SHORTCUT).exists());
+        assert!(layout.start_menu.join(START_SHORTCUT).exists());
         assert!(layout.desktop.join(SHORTCUT).exists());
 
         let entry = layout.open(UNINSTALL_KEY).expect("the uninstall entry");
@@ -915,7 +921,13 @@ mod tests {
             "0.3.0",
         )
         .expect("0.3.0 is newer than 0.2.0");
+        // The Start menu entry of an older setup, under its old name.
+        std::fs::write(layout.start_menu.join(SHORTCUT), b"old").unwrap();
         machine.install(&options, "0.3.0").expect("the update");
+        assert!(
+            !layout.start_menu.join(SHORTCUT).exists(),
+            "the update replaces the old Start menu entry"
+        );
 
         assert_eq!(layout.default_folder(), folder, "it stays where it was");
         assert_eq!(std::fs::read(folder.join(APP_EXE)).unwrap(), machine.editor);
@@ -927,7 +939,7 @@ mod tests {
             !layout.desktop.join(SHORTCUT).exists(),
             "an update does not add a shortcut the user declined"
         );
-        assert!(layout.start_menu.join(SHORTCUT).exists());
+        assert!(layout.start_menu.join(START_SHORTCUT).exists());
     }
 
     #[test]
@@ -949,7 +961,7 @@ mod tests {
 
         assert!(!folder.join(APP_EXE).exists());
         assert!(!folder.join(UNINSTALL_EXE).exists());
-        assert!(!layout.start_menu.join(SHORTCUT).exists());
+        assert!(!layout.start_menu.join(START_SHORTCUT).exists());
         assert!(!layout.desktop.join(SHORTCUT).exists());
         assert!(layout.open(UNINSTALL_KEY).is_none());
         assert!(layout.open(SETUP_KEY).is_none());
