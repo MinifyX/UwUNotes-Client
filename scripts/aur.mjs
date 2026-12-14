@@ -47,7 +47,14 @@ const DEBS = { x86_64: `${APP}-linux-x64.deb`, aarch64: `${APP}-linux-arm64.deb`
 /** What each editor needs from Arch: the WebKit one, and the native one, which draws with Vulkan. */
 export const DEPENDS = {
   tauri: ['webkit2gtk-4.1', 'gtk3', 'hicolor-icon-theme'],
-  native: ['vulkan-icd-loader', 'libxkbcommon-x11', 'wayland', 'fontconfig', 'dbus', 'hicolor-icon-theme'],
+  native: [
+    'vulkan-icd-loader',
+    'libxkbcommon-x11',
+    'wayland',
+    'fontconfig',
+    'dbus',
+    'hicolor-icon-theme',
+  ],
 };
 
 export function pkgbuild(template, version, sums, depends = DEPENDS.tauri) {
