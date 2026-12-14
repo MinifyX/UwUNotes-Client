@@ -5,19 +5,32 @@
 # switches to the native editor by building with `--native`.
 #
 # Separate from native.yml so the start-up measurement there stays one quick
-# job per push; this runs by hand, on pull requests that touch the packaging,
-# and on the packaging branch.
+# job per push; this runs by hand, and on pull requests and main pushes that
+# touch the packaging.
 name: Native packages
 
 on:
   workflow_dispatch:
+  # main too, with the same paths: only main writes the Rust cache that pull
+  # requests read, so without it every pull request here built from cold.
   push:
-    branches: ['feat/native-packaging']
+    branches: [main]
+    paths:
+      - 'apps/native/**'
+      - 'apps/setup/**'
+      - 'crates/**'
+      - 'Cargo.lock'
+      - 'packaging/aur/**'
+      - 'scripts/build-native.mjs'
+      - 'scripts/build-setup.mjs'
+      - 'scripts/aur.mjs'
+      - '.github/workflows/native-packages.yml'
   pull_request:
     paths:
       - 'apps/native/**'
       - 'apps/setup/**'
-      - 'crates/uwunotes-update/**'
+      - 'crates/**'
+      - 'Cargo.lock'
       - 'packaging/aur/**'
       - 'scripts/build-native.mjs'
       - 'scripts/build-setup.mjs'
@@ -66,7 +79,7 @@ jobs:
           workspaces: |
             apps/native -> target
             . -> target
-          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Nyu's poses are private (MinifyX/Nyu); build.rs embeds them from
       # UWUNOTES_NYU_DIR. Without the read-only deploy key the packages build
@@ -144,7 +157,7 @@ jobs:
           workspaces: |
             apps/native -> target
             . -> target
-          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Nyu's poses are private (MinifyX/Nyu); build.rs embeds them from
       # UWUNOTES_NYU_DIR. Without the read-only deploy key the packages build
@@ -221,7 +234,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/native -> target
-          save-if: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/feat/native') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # Nyu's poses are private (MinifyX/Nyu); build.rs embeds them from
       # UWUNOTES_NYU_DIR. Without the read-only deploy key the packages build
