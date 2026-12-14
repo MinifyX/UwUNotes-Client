@@ -16,8 +16,7 @@
 //   linux-<arch>-deb/rpm UwUNotes-linux-<x64|arm64>.<deb|rpm>  installed through pkexec dpkg / rpm
 //   linux-x86_64         UwUNotes-update-linux-x64.tar.gz      announced, installed by hand
 //   linux-aarch64        UwUNotes-linux-arm64-portable.tar.gz  announced, installed by hand
-//   darwin-aarch64       UwUNotes-macos-universal.dmg          announced, installed by hand
-//   darwin-x86_64        UwUNotes-macos-universal.dmg          announced, installed by hand
+//   darwin-aarch64       UwUNotes-macos-arm64.dmg              announced, installed by hand
 //
 // Each signature is made under the versioned name the installed copy expects
 // (UwUNotes-Setup-<v>.exe and so on), each URL names the stable asset; see

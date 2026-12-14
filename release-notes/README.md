@@ -30,8 +30,8 @@ That is the whole manual part. `.github/workflows/release.yml` takes it from the
   files and the notes are read; a mismatch or a missing `en` stops the job there rather than after
   twelve minutes of compiling. `pnpm build:setup` refuses the same mismatch locally.
 - **The builds, unsigned.** `pnpm build:setup` on Windows x64 and on `windows-11-arm`
-  (`UwUNotes-Setup-<version>.exe`, `…-windows-arm64.exe`) and on the Apple Silicon Mac, once, as a
-  universal build (`…-macos-universal.dmg`). On Ubuntu 22.04 x64 and arm64,
+  (`UwUNotes-Setup-<version>.exe`, `…-windows-arm64.exe`) and on an Intel Mac runner, once, as an
+  Apple Silicon cross build (`…-macos-arm64.dmg`). On Ubuntu 22.04 x64 and arm64,
   `scripts/build-linux-packages.mjs` makes the `.deb`, the `.rpm` and the portable folder, and the
   x64 runner also builds the old per-user setup (`…-linux-x86_64.tar.gz`) that copies installed by
   0.4.x update from. The Windows jobs check the setup's processor, the Linux jobs install the `.deb`

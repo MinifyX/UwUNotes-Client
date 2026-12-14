@@ -8,7 +8,7 @@
 //
 //   Windows x64    UwUNotes-Setup-<version>.exe                     the setup itself
 //   Windows ARM64  UwUNotes-Setup-<version>-windows-arm64.exe       the setup itself
-//   macOS          UwUNotes-Setup-<version>-macos-universal.dmg     Intel and Apple Silicon
+//   macOS          UwUNotes-Setup-<version>-macos-arm64.dmg         Apple Silicon
 //   Linux          UwUNotes-Setup-<version>-linux-x86_64.tar.gz     one executable inside
 //
 // Those are the names the builds and the update signatures use; the release
@@ -17,11 +17,9 @@
 //
 // Windows builds for the processor of the Rust toolchain it finds — x64 on an
 // x64 runner, ARM64 on `windows-11-arm` — and says which in the file name,
-// because an ARM64 copy updates itself from a setup of its own. One Mac image
-// for both processors: `--target universal-apple-darwin` compiles each half
-// and joins them with `lipo`, for the editor and for the setup. It is a bigger
-// download than a single-processor image and spares everyone the question
-// which Mac they have. The Linux setup is x86_64 only: it is there for the
+// because an ARM64 copy updates itself from a setup of its own. One Mac image,
+// Apple Silicon only (`--target aarch64-apple-darwin`): Intel Macs are no
+// longer supported since 1.0, and a cross build runs on an Intel runner too. The Linux setup is x86_64 only: it is there for the
 // copies it installed in 0.4.x, and published for them alone as
 // UwUNotes-update-linux-x64.tar.gz; everyone else on Linux gets the .deb, the
 // .rpm or the portable folder from scripts/build-linux-packages.mjs.
@@ -81,8 +79,8 @@ try {
   fail(`${error.message}\n  Usage: node scripts/build-setup.mjs [--native]`);
 }
 
-/** The one Mac build: both processors, by the target Tauri knows for that. */
-const MAC_TARGET = 'universal-apple-darwin';
+/** The one Mac build: Apple Silicon. */
+const MAC_TARGET = 'aarch64-apple-darwin';
 /** The Windows processors, by Rust host: what that adds to the file name. */
 const WINDOWS = {
   'x86_64-pc-windows-msvc': '',
@@ -169,7 +167,7 @@ const output = join(
   release,
   {
     win32: `UwUNotes-Setup-${version}${windowsSuffix}.exe`,
-    darwin: `UwUNotes-Setup-${version}-macos-universal.dmg`,
+    darwin: `UwUNotes-Setup-${version}-macos-arm64.dmg`,
     linux: `UwUNotes-Setup-${version}-linux-x86_64.tar.gz`,
   }[platform],
 );
@@ -216,20 +214,15 @@ if (native) {
 }
 if (!existsSync(payload)) fail(`The editor build left no ${payload}.`);
 
-/**
- * A universal build that quietly came out with one processor would install
- * and run on half the Macs, so the executable is asked what it carries.
- */
-function checkUniversal(bundle) {
+/** Built on an Intel runner, so the executable is asked what it really carries. */
+function checkArm64(bundle) {
   const folder = join(bundle, 'Contents', 'MacOS');
   const [exe] = readdirSync(folder);
   const archs = execFileSync('lipo', ['-archs', join(folder, exe)], { encoding: 'utf8' }).trim();
-  if (!archs.split(/\s+/).includes('x86_64') || !archs.split(/\s+/).includes('arm64')) {
-    fail(`${bundle} carries ${archs}, not both x86_64 and arm64.`);
-  }
+  if (archs !== 'arm64') fail(`${bundle} carries ${archs}, not arm64.`);
   console.log(`  ${exe}: ${archs}`);
 }
-if (platform === 'darwin' && !native) checkUniversal(payload);
+if (platform === 'darwin' && !native) checkArm64(payload);
 
 console.log('\n▸ Packing it into the setup');
 if (platform === 'darwin') {
@@ -252,7 +245,7 @@ if (platform === 'darwin') {
     UWUNOTES_SETUP_PAYLOAD: payload,
   });
   if (!existsSync(setup.bundle)) fail(`The setup build left no ${setup.bundle}.`);
-  checkUniversal(setup.bundle);
+  checkArm64(setup.bundle);
 
   // The disk image people download: one window with the setup in it. `ditto`
   // rather than a plain copy, because it keeps what a bundle is made of —

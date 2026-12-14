@@ -144,7 +144,7 @@ jobs:
     # tests install into a temporary home folder for real.
     # Intel rather than macos-latest: GitHub's Apple Silicon runners are short
     # of capacity (Dec 2026), and a job nobody picks up fails after ~16 min.
-    # Apple's toolchain builds the arm64 half on Intel just the same.
+    # Apple's toolchain cross-builds the arm64 app on Intel.
     runs-on: macos-15-intel
     timeout-minutes: 30
     steps:
