@@ -101,5 +101,6 @@
   "Zoomen": "Zoom",
   "Seitenleiste ausblenden": "Hide sidebar",
   "Seitenleiste einblenden": "Show sidebar",
-  "Befehle": "Commands"
+  "Befehle": "Commands",
+  "Unterschied {current} von {count}": "Difference {current} of {count}"
 }

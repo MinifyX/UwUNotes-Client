@@ -4820,6 +4820,7 @@ dependencies = [
  "uwunotes-git",
  "uwunotes-history",
  "uwunotes-opened",
+ "uwunotes-run",
  "uwunotes-search",
  "uwunotes-session",
  "uwunotes-update",

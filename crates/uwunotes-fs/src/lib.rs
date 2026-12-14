@@ -40,7 +40,9 @@ pub use listing::{
     create_dir, create_file, join_path, list_dir, path_info, rename_path, DirEntry, DirEntryKind,
     PathInfo,
 };
-pub use read::{file_stamp, read_file, FileStamp, LoadedFile, MAX_FILE_BYTES};
+pub use read::{
+    file_stamp, read_bytes, read_file, FileStamp, LoadedFile, MAX_FILE_BYTES, MAX_READ_BYTES,
+};
 pub use search::{
     replace_in_files, search, ReplaceFailure, ReplaceRequest, ReplaceSummary, SearchMatch,
     SearchRequest, SearchSummary,

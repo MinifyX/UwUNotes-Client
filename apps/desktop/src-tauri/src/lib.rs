@@ -11,6 +11,7 @@
 //! - [`search`] — find in files, streamed, and replace in files
 //! - [`session`] — what was open last time, the drafts beside it, the note trash
 //! - [`history`] — Zeitreise, the automatic versions of every file and note
+//! - [`run`] — Plugins → Befehl ausführen, a shell command streamed and cancellable
 //! - [`git`] — the letters next to file names, when the folder is a repository
 //! - [`fonts`] — the font families installed here, for the editor's font picker
 //! - [`system`] — version, links out of the app, and Windows DLL hygiene
@@ -40,6 +41,7 @@ mod menu;
 mod opened;
 mod quit;
 mod raw_ipc;
+mod run;
 mod sandbox_access;
 mod search;
 mod session;
@@ -125,6 +127,7 @@ pub fn run() {
             // Before the page loads and asks for the files of the last session.
             sandbox_access::restore(&directory);
             // Next to the session, so UWUNOTES_DIR moves the versions too.
+            app.manage(run::Runs::default());
             app.manage(history::History::new(uwunotes_history::HistoryStore::new(
                 directory.join("history"),
             )));
@@ -162,6 +165,8 @@ pub fn run() {
             files::join_path,
             files::hash_text,
             files::hash_file,
+            files::read_bytes,
+            files::encode_text,
             large::large_open,
             large::large_index,
             large::large_lines,
@@ -173,6 +178,8 @@ pub fn run() {
             search::search_files,
             search::cancel_search,
             search::replace_in_files,
+            run::run_command,
+            run::cancel_command,
             session::load_session,
             session::save_session,
             session::write_draft,
@@ -194,6 +201,7 @@ pub fn run() {
             session::empty_trash,
             git::git_statuses,
             git::git_file_diff,
+            git::git_head_text,
             system::app_info,
             system::open_external,
             system::reveal_in_file_manager,
@@ -218,7 +226,8 @@ pub fn run() {
         if let tauri::RunEvent::Opened { urls } = &event {
             opened::receive(app, urls);
         }
-        #[cfg(not(target_os = "macos"))]
-        let _ = (app, event);
+        if let tauri::RunEvent::Exit = event {
+            run::stop_all(app);
+        }
     });
 }

@@ -32,14 +32,17 @@ type RawBody = ArrayBuffer | Uint8Array | number[];
 const utf8Decoder = new TextDecoder('utf-8', { ignoreBOM: true });
 const utf8Encoder = new TextEncoder();
 
+function asBytes(raw: RawBody): Uint8Array {
+  return raw instanceof Uint8Array
+    ? raw
+    : raw instanceof ArrayBuffer
+      ? new Uint8Array(raw)
+      : Uint8Array.from(raw);
+}
+
 /** `u32` header length (LE), the header as JSON, then the text. */
 export function unframe<H>(raw: RawBody): { header: H; text: string } {
-  const bytes =
-    raw instanceof Uint8Array
-      ? raw
-      : raw instanceof ArrayBuffer
-        ? new Uint8Array(raw)
-        : Uint8Array.from(raw);
+  const bytes = asBytes(raw);
   if (bytes.byteLength < 4) throw new Error('Truncated reply from the file service');
   const length = new DataView(bytes.buffer, bytes.byteOffset, 4).getUint32(0, true);
   if (4 + length > bytes.byteLength) throw new Error('Truncated reply from the file service');
@@ -139,6 +142,16 @@ export const writeTextFile = (args: {
   const { text, ...meta } = args;
   return sendText<SavedFile>('write_text_file', meta, text);
 };
+
+/** Raw bytes of a file, for the hex view. Rust caps `len` at 1 MiB per call. */
+export const readBytes = async (path: string, offset: number, len: number): Promise<Uint8Array> =>
+  asBytes(await invoke<RawBody>('read_bytes', { path, offset, len }));
+
+/** The bytes a save would write for this text, without writing them. For the hex view. */
+export const encodeForDisk = async (
+  text: Uint8Array,
+  meta: { encoding: EncodingLabel; bom: boolean; eol: Eol },
+): Promise<Uint8Array> => asBytes(await sendText<RawBody>('encode_text', meta, text));
 
 /** The file's current stamp, or `null` when it is gone. */
 /* ── Large files ───────────────────────────────────────── */
@@ -305,6 +318,36 @@ export const searchFiles = (request: SearchRequest, onEvent: (event: SearchEvent
 };
 
 export const cancelSearch = (id: string) => invoke<void>('cancel_search', { id });
+
+/* ── Plugins → Befehl ausführen ────────────────────────── */
+
+/** `sh` everywhere but Windows; Rust runs `sh` there whatever is asked for. */
+export type RunShell = 'sh' | 'cmd' | 'powershell';
+
+export type RunRequest = {
+  id: string;
+  /** With `{datei}` and friends still in it: Rust fills and quotes them. */
+  command: string;
+  shell: RunShell;
+  path: string | null;
+  selection: string;
+};
+
+export type OutputChunk = { stream: 'stdout' | 'stderr'; text: string };
+
+export type CommandEvent =
+  | { kind: 'output'; chunks: OutputChunk[]; dropped: boolean }
+  | { kind: 'done'; code: number | null; millis: number; cancelled: boolean };
+
+/** Streams the output; resolves once the command has ended. */
+export const runShellCommand = (request: RunRequest, onEvent: (event: CommandEvent) => void) => {
+  const channel = new Channel<CommandEvent>();
+  channel.onmessage = onEvent;
+  return invoke<void>('run_command', { request, onEvent: channel });
+};
+
+/** Stops the command and everything it started. */
+export const cancelShellCommand = (id: string) => invoke<void>('cancel_command', { id });
 
 export type ReplaceRequest = SearchOptions & {
   replacement: string;
@@ -587,6 +630,14 @@ export type GitHunk = {
 
 /** `null` when the file is untracked, unchanged, or not in a repository at all. */
 export const gitFileDiff = (path: string) => invoke<GitHunk[] | null>('git_file_diff', { path });
+
+/** Why there is no committed text; the rejection value of {@link gitHeadText}. */
+export type GitHeadError =
+  'no-git' | 'no-repository' | 'unsafe' | 'not-committed' | 'too-large' | 'timeout' | 'failed';
+
+/** The file as of the last commit, decoded as `encoding`. Rejects with a {@link GitHeadError}. */
+export const gitHeadText = (path: string, encoding: string) =>
+  invoke<string>('git_head_text', { path, encoding });
 
 /* ── System ────────────────────────────────────────────── */
 

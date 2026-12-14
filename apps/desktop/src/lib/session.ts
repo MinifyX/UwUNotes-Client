@@ -49,6 +49,7 @@ import {
   subscribeText,
   type DocId,
 } from './documents';
+import { isCompareReference } from './compare';
 import { bookmarksForSession, restoreBookmarks, sanitizeBookmarkLines } from './bookmarks';
 import { describeApiError, newFile } from './files';
 import { sanitizeTabColor } from './tabs';
@@ -526,6 +527,8 @@ async function persistOnce(): Promise<boolean> {
 
   for (const doc of allDocs()) {
     const meta = doc.meta;
+    // Would come back as an empty untitled tab; the rebuild drops its pane entry.
+    if (isCompareReference(meta.id) && !meta.dirty) continue;
     documents.push({
       docId: meta.id,
       path: meta.path,
