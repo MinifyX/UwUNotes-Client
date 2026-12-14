@@ -80,10 +80,13 @@ jobs:
             echo "::notice::No NYU_DEPLOY_KEY secret, so this build has no Nyu."
             exit 0
           fi
-          key="$RUNNER_TEMP/nyu-key"
+          # A Unix path even in Git Bash on Windows: ssh reads backslashes as escapes.
+          tmp=$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")
+          key="$tmp/nyu-key"
           (umask 077 && printf '%s\n' "$NYU_DEPLOY_KEY" > "$key")
-          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
-            git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
+          # For the clone and for the sparse checkout, which fetches the blobs.
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
           git -C "$RUNNER_TEMP/nyu" sparse-checkout set assets
           rm -f "$key"
           echo "UWUNOTES_NYU_DIR=$RUNNER_TEMP/nyu/assets" >> "$GITHUB_ENV"
@@ -152,10 +155,13 @@ jobs:
             echo "::notice::No NYU_DEPLOY_KEY secret, so this build has no Nyu."
             exit 0
           fi
-          key="$RUNNER_TEMP/nyu-key"
+          # A Unix path even in Git Bash on Windows: ssh reads backslashes as escapes.
+          tmp=$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")
+          key="$tmp/nyu-key"
           (umask 077 && printf '%s\n' "$NYU_DEPLOY_KEY" > "$key")
-          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
-            git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
+          # For the clone and for the sparse checkout, which fetches the blobs.
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
           git -C "$RUNNER_TEMP/nyu" sparse-checkout set assets
           rm -f "$key"
           echo "UWUNOTES_NYU_DIR=$RUNNER_TEMP/nyu/assets" >> "$GITHUB_ENV"
@@ -226,10 +232,13 @@ jobs:
             echo "::notice::No NYU_DEPLOY_KEY secret, so this build has no Nyu."
             exit 0
           fi
-          key="$RUNNER_TEMP/nyu-key"
+          # A Unix path even in Git Bash on Windows: ssh reads backslashes as escapes.
+          tmp=$(cygpath -u "$RUNNER_TEMP" 2>/dev/null || echo "$RUNNER_TEMP")
+          key="$tmp/nyu-key"
           (umask 077 && printf '%s\n' "$NYU_DEPLOY_KEY" > "$key")
-          GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new" \
-            git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
+          # For the clone and for the sparse checkout, which fetches the blobs.
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          git clone -q --depth 1 --filter=blob:none --sparse git@github.com:MinifyX/Nyu.git "$RUNNER_TEMP/nyu"
           git -C "$RUNNER_TEMP/nyu" sparse-checkout set assets
           rm -f "$key"
           echo "UWUNOTES_NYU_DIR=$RUNNER_TEMP/nyu/assets" >> "$GITHUB_ENV"
