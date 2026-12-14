@@ -18,7 +18,7 @@ env:
 # The shape of it, and why:
 #
 #   check ──┬─ windows ×2 (x64, ARM64) ─┐
-#           ├─ macos (universal) ───────├─ sign ── publish ─┬─ aur (tags only)
+#           ├─ macos (arm64) ─────────├─ sign ── publish ─┬─ aur (tags only)
 #           └─ linux ×2 (x64, arm64) ───┘                   └─ pacman-build ── pacman-publish
 #                                                               (finished releases only)
 #
@@ -237,7 +237,7 @@ jobs:
     needs: check
     # Intel rather than macos-latest: GitHub's Apple Silicon runners are short
     # of capacity (Dec 2026), and a job nobody picks up fails after ~16 min.
-    # Apple's toolchain builds the arm64 half on Intel just the same.
+    # Apple's toolchain cross-builds the arm64 app on Intel.
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -253,11 +253,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@6bed0761d98439e5a578e2877258200ad565ba87 # stable
         with:
           toolchain: stable
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
+          targets: aarch64-apple-darwin
 
-      # UwUNotes-Setup-<version>-macos-universal.dmg: the editor as a universal
-      # app bundle, packed into the setup's own universal app bundle, in a disk
-      # image. The script checks with `lipo` that both halves are in both.
+      # UwUNotes-Setup-<version>-macos-arm64.dmg: the editor as an Apple Silicon
+      # app bundle, packed into the setup's own app bundle, in a disk image.
+      # The script checks with `lipo` that both are arm64.
       # Unsigned for the updater here: see `sign`.
       # Nyu's poses are private (MinifyX/Nyu); build.rs embeds them from
       # UWUNOTES_NYU_DIR. Without the read-only deploy key the editor builds
@@ -287,7 +287,7 @@ jobs:
       - name: Collect what the release attaches
         run: |
           mkdir -p dist
-          cp target/release/UwUNotes-Setup-*-macos-universal.dmg dist/
+          cp target/release/UwUNotes-Setup-*-macos-arm64.dmg dist/
           ls -l dist
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

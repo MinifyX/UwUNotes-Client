@@ -25,17 +25,17 @@ anything about updates, and both checks there refuse quietly in a store build.
 
 ## Building
 
-On a Mac with Xcode and both Rust targets
-(`rustup target add aarch64-apple-darwin x86_64-apple-darwin`):
+On a Mac with Xcode and the Rust target
+(`rustup target add aarch64-apple-darwin`):
 
 ```sh
 pnpm build:mas
 ```
 
-That builds a universal app (Apple Silicon and Intel), checks it — both
-architectures, bundle ID, category, encryption flag, privacy manifest, no
+That builds an Apple Silicon app (Intel Macs are not supported since 1.0),
+checks it — arm64 only, bundle ID, category, encryption flag, privacy manifest, no
 update feed left in the executable — and packs it with `productbuild` into
-`target/release/UwUNotes-<version>-mas-universal.pkg`. Without signing
+`target/release/UwUNotes-<version>-mas-arm64.pkg`. Without signing
 identities in the environment the app and the package stay unsigned; that is
 what CI does on every pull request touching the store build.
 
@@ -118,7 +118,7 @@ step (below), on purpose: a build reaches review because somebody sent it.
     **Transporter** (Mac App Store, drag the file in) or on the command line:
     ```sh
     xcrun altool --upload-app --type macos \
-      --file UwUNotes-0.6.0-mas-universal.pkg \
+      --file UwUNotes-0.6.0-mas-arm64.pkg \
       --apiKey <KEY_ID> --apiIssuer <ISSUER_ID>
     ```
     (API key from App Store Connect → Users and Access → Integrations →

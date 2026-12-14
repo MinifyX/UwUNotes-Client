@@ -1,5 +1,5 @@
-// Builds UwUNotes for the Mac App Store: a universal app bundle (Apple Silicon
-// and Intel) in an installer package, the form App Store Connect takes.
+// Builds UwUNotes for the Mac App Store: an Apple Silicon app bundle (Intel
+// Macs are no longer supported since 1.0) in an installer package, the form App Store Connect takes.
 //
 //   pnpm build:mas                     build, and sign when the identities are set
 //   node scripts/build-mas.mjs --sign <UwUNotes.app>
@@ -7,9 +7,9 @@
 //
 // What comes out, in target/release:
 //
-//   UwUNotes-<version>-mas-universal.pkg
+//   UwUNotes-<version>-mas-arm64.pkg
 //
-// and the app itself in target/universal-apple-darwin/release/bundle/macos.
+// and the app itself in target/aarch64-apple-darwin/release/bundle/macos.
 //
 // The build is the editor without its updater (`--no-default-features
 // --features mas`, see src-tauri/Cargo.toml) with tauri.mas.conf.json merged
@@ -50,7 +50,7 @@ import { parseArgs } from 'node:util';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const tauriDir = join(root, 'apps/desktop/src-tauri');
-const TARGET = 'universal-apple-darwin';
+const TARGET = 'aarch64-apple-darwin';
 const BUNDLE_ID = 'app.uwunotes.desktop';
 
 function fail(message) {
@@ -103,7 +103,7 @@ const scratch = mkdtempSync(join(tmpdir(), 'uwunotes-mas-'));
 try {
   const app = options.sign ? resolve(options.sign) : build();
   checkBundle(app);
-  const pkg = join(root, 'target', 'release', `UwUNotes-${conf.version}-mas-universal.pkg`);
+  const pkg = join(root, 'target', 'release', `UwUNotes-${conf.version}-mas-arm64.pkg`);
   if (signing) sign(app);
   else console.log('\n▸ No APPLE_MAS_APP_IDENTITY: the app and the package stay unsigned.');
   rmSync(pkg, { force: true });
@@ -190,8 +190,8 @@ function checkBundle(app) {
   const archs = execFileSync('lipo', ['-archs', join(contents, 'MacOS', exe)], { encoding: 'utf8' })
     .trim()
     .split(/\s+/);
-  if (!archs.includes('arm64') || !archs.includes('x86_64'))
-    fail(`${exe} carries ${archs.join(' ')}, not arm64 and x86_64.`);
+  // Apple Silicon only since 1.0.
+  if (archs.join(' ') !== 'arm64') fail(`${exe} carries ${archs.join(' ')}, not arm64.`);
 
   const plist = (key) => {
     try {

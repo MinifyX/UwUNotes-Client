@@ -27,9 +27,7 @@
 // under its versioned name and uploaded under its stable one, and the feed
 // points at the stable one: an installed copy downloads `UwUNotes-windows-x64-
 // setup.exe` and finds a signature that says `file:UwUNotes-Setup-0.5.0.exe`,
-// which is what it asked for. The Mac image is signed twice, once per name the
-// two kinds of Mac expect, and both feed entries point at the one universal
-// image.
+// which is what it asked for. The Mac image is Apple Silicon only since 1.0.
 //
 // It uses Node's own modules only, so the sign job can run it without
 // installing anything.
@@ -70,15 +68,12 @@ export function releaseFiles(version) {
       feed: { 'windows-aarch64': `${APP}-Setup-${v}-windows-arm64.exe` },
     },
     {
-      asset: `${APP}-macos-universal.dmg`,
-      built: `${APP}-Setup-${v}-macos-universal.dmg`,
-      // The names the two per-processor images of 0.4.x were signed under. A
-      // Mac copy only announces an update, but the feed has to name its
-      // platform for it to hear of one at all.
-      feed: {
-        'darwin-aarch64': `${APP}-Setup-${v}-macos-arm64.dmg`,
-        'darwin-x86_64': `${APP}-Setup-${v}-macos-x64.dmg`,
-      },
+      asset: `${APP}-macos-arm64.dmg`,
+      built: `${APP}-Setup-${v}-macos-arm64.dmg`,
+      // A Mac copy only announces an update, but the feed has to name its
+      // platform for it to hear of one at all. Intel Macs get no entry: not
+      // supported since 1.0.
+      feed: { 'darwin-aarch64': `${APP}-Setup-${v}-macos-arm64.dmg` },
     },
     ...['x64', 'arm64'].flatMap((arch) => {
       const rust = arch === 'x64' ? 'x86_64' : 'aarch64';
@@ -140,11 +135,7 @@ export function downloadsSection(aurLive = false) {
   const rows = [
     ['Windows (x64)', 'Windows (x64)', code(`${APP}-windows-x64-setup.exe`)],
     ['Windows on ARM', 'Windows auf ARM', code(`${APP}-windows-arm64-setup.exe`)],
-    [
-      'macOS (Intel & Apple chip)',
-      'macOS (Intel & Apple chip)',
-      code(`${APP}-macos-universal.dmg`),
-    ],
+    ['macOS (Apple chip)', 'macOS (Apple-Chip)', code(`${APP}-macos-arm64.dmg`)],
     [
       'Ubuntu / Debian',
       'Ubuntu / Debian',

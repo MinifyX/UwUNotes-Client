@@ -6,7 +6,7 @@
 // What the editor alone is, by system:
 //
 //   Windows   apps/native/target/release/uwunotes.exe          (x64 or ARM64, the host's)
-//   macOS     target/release/native-app/UwUNotes.app           universal, ad-hoc signed
+//   macOS     target/release/native-app/UwUNotes.app           Apple Silicon, ad-hoc signed
 //   Linux     apps/native/target/release/uwunotes
 //
 // `node scripts/build-setup.mjs --native` packs that into the setup instead of
@@ -137,21 +137,18 @@ export function buildNative() {
     return exe;
   }
 
-  // Both processors, joined with lipo: one bundle for every Mac, like the Tauri app.
-  const halves = ['aarch64-apple-darwin', 'x86_64-apple-darwin'].map((target) => {
-    cargo(['--target', target]);
-    return join(native, 'target', target, 'release', 'uwunotes');
-  });
+  // Apple Silicon only: Intel Macs are no longer supported (1.0).
+  cargo(['--target', 'aarch64-apple-darwin']);
+  const built = join(native, 'target', 'aarch64-apple-darwin', 'release', 'uwunotes');
   const bundle = join(release, 'native-app', `${APP}.app`);
   rmSync(bundle, { force: true, recursive: true });
   mkdirSync(join(bundle, 'Contents', 'MacOS'), { recursive: true });
   mkdirSync(join(bundle, 'Contents', 'Resources'), { recursive: true });
   // The setup and its tests know the executable by the Tauri app's name.
   const exe = join(bundle, 'Contents', 'MacOS', 'uwunotes-desktop');
-  execFileSync('lipo', ['-create', '-output', exe, ...halves], { stdio: 'inherit' });
-  const archs = execFileSync('lipo', ['-archs', exe], { encoding: 'utf8' }).trim().split(/\s+/);
-  if (!archs.includes('x86_64') || !archs.includes('arm64'))
-    fail(`${exe} carries ${archs}, not both.`);
+  copyFileSync(built, exe);
+  const archs = execFileSync('lipo', ['-archs', exe], { encoding: 'utf8' }).trim();
+  if (archs !== 'arm64') fail(`${exe} carries ${archs}, not arm64.`);
   copyFileSync(join(icons, 'icon.icns'), join(bundle, 'Contents', 'Resources', 'icon.icns'));
   writeFileSync(join(bundle, 'Contents', 'Info.plist'), infoPlist(version));
   // Apple Silicon runs nothing unsigned; ad-hoc is what an unsigned Tauri build has too.

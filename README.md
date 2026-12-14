@@ -154,8 +154,8 @@ today.
 Everything is on the
 [releases page](https://github.com/MinifyX/UwUNotes-Client/releases), under
 names that stay the same from release to release: a setup for Windows x64
-(`UwUNotes-windows-x64-setup.exe`) and one for Windows on ARM, one DMG for every
-Mac (`UwUNotes-macos-universal.dmg`), a `.deb` and an `.rpm` for x64 and arm64
+(`UwUNotes-windows-x64-setup.exe`) and one for Windows on ARM, one DMG for
+Apple Silicon Macs (`UwUNotes-macos-arm64.dmg`), a `.deb` and an `.rpm` for x64 and arm64
 Linux, `uwunotes-bin` from UwUNotes' own pacman repository for Arch, and a portable folder for any other Linux.
 On Windows the setup puts
 the editor in `%LOCALAPPDATA%\Programs\UwUNotes` without asking for an
