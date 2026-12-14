@@ -22,7 +22,7 @@ embed-resource = "3"
 [dependencies]
 # Pinned exactly: GPUI is pre-1.0 and changes with Zed. Updates are deliberate.
 gpui-kit = { version = "=0.13.0", features = ["tree-sitter-html", "tree-sitter-css", "tree-sitter-javascript"] }
-# UwUSuite for GPUI: tokens, fonts, icons, components. A branch until its first release.
+# UwUSuite for GPUI: tokens, fonts, icons, components. Raised with each Design release.
 uwu-gpui = { git = "https://github.com/MinifyX/UwUSuite-Design", tag = "v2.4.0" }
 uwunotes-editor = { path = "../../crates/uwunotes-editor", features = ["gpui"] }
 uwunotes-fs = { path = "../../crates/uwunotes-fs" }
