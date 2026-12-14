@@ -474,7 +474,7 @@ jobs:
       # secret in the log of the first job that fails in an interesting way.
       #
       # What is signed is what an installed copy downloads through the feed:
-      # the Windows setups, which it runs, the .deb and .rpm, which the package
+      # the Windows setups, which it runs, the .deb, which the package
       # manager installs, and the Linux archives and the Mac image, which it
       # only announces. The x64 portable folder is not in the feed.
       - name: Sign for the updater
@@ -500,8 +500,9 @@ jobs:
             echo "Signed: $file"
             count=$((count + 1))
           done < "$RUNNER_TEMP/to-sign.txt"
-          if [ "$count" -ne 10 ]; then
-            echo "::error::Expected ten files to sign, found $count."
+          # 2 Windows setups, the Mac image, 2 .deb, 2 Linux archives.
+          if [ "$count" -ne 7 ]; then
+            echo "::error::Expected seven files to sign, found $count."
             exit 1
           fi
 
