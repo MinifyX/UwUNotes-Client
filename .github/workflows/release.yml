@@ -102,6 +102,11 @@ jobs:
           if (versions.desktop !== versions.setup) {
             fail(`The editor says ${versions.desktop}, the setup ${versions.setup}.`);
           }
+          // The native app goes into the same setup once it replaces the Tauri one.
+          const native = /^version = "([^"]+)"/m.exec(readFileSync('apps/native/Cargo.toml', 'utf8'))?.[1];
+          if (native !== versions.desktop) {
+            fail(`apps/native/Cargo.toml says ${native}, the editor ${versions.desktop}.`);
+          }
           const version = tagged ? process.env.REF_NAME.replace(/^v/, '') : versions.desktop;
           if (version !== versions.desktop) {
             fail(`Tag ${process.env.REF_NAME} means version ${version}, but tauri.conf.json says ${versions.desktop}. Fix one of them and tag again.`);

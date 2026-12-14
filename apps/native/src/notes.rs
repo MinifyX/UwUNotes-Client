@@ -85,6 +85,8 @@ pub struct Notes {
     /// Saves so far: each one gets its own short Nyu cheer.
     saves: usize,
     probe: Option<(PathBuf, f64)>,
+    /// A newer version the feed offered, until it is installed.
+    offer: Option<uwunotes_update::feed::Offer>,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -122,9 +124,14 @@ impl Notes {
             settings_window: None,
             saves: 0,
             tab_scroll: ScrollHandle::new(),
+            offer: None,
             probe,
             _subscriptions: subscriptions,
         };
+        // Quietly, once per start; never during a startup measurement.
+        if this.probe.is_none() {
+            this.look_for_update(false, cx);
+        }
 
         if let Some(restored) = restored {
             this.recent = restored.recent;
@@ -674,6 +681,58 @@ impl Notes {
         let _ = window.prompt(PromptLevel::Info, "UwUNotes", Some(&detail), &["OK"], cx);
     }
 
+    /// Asks the feed in the background. `asked`: the user chose the menu item,
+    /// so "up to date" and failures are said too, not only an offer.
+    fn look_for_update(&mut self, asked: bool, cx: &mut Context<Self>) {
+        let task = cx.background_spawn(async { crate::update::check() });
+        cx.spawn(async move |this, cx| {
+            let found = task.await;
+            this.update(cx, |this, cx| {
+                match found {
+                    Ok(Some(offer)) => {
+                        this.status = format!("UwUNotes {} ist da · Hilfe › Update installieren", offer.version).into();
+                        this.offer = Some(offer);
+                    }
+                    Ok(None) if asked => this.status = "UwUNotes ist aktuell".into(),
+                    Err(error) if asked => this.status = format!("Keine Antwort vom Update-Server: {error}").into(),
+                    _ => return,
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn check_updates(&mut self, _: &CheckUpdates, _: &mut Window, cx: &mut Context<Self>) {
+        self.status = "Suche nach Updates…".into();
+        cx.notify();
+        self.look_for_update(true, cx);
+    }
+
+    fn install_update(&mut self, _: &InstallUpdate, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(offer) = self.offer.clone() else {
+            return self.check_updates(&CheckUpdates, window, cx);
+        };
+        // Every tab is on disk before anything replaces this program.
+        self.persist(cx);
+        self.status = format!("Lade UwUNotes {} …", offer.version).into();
+        cx.notify();
+        let task = cx.background_spawn(async move { crate::update::install(&offer) });
+        cx.spawn(async move |this, cx| match task.await {
+            // The setup or the new copy takes over once this one is gone.
+            Ok(()) => cx.update(|cx| cx.quit()),
+            Err(error) => {
+                this.update(cx, |this, cx| {
+                    this.status = format!("Update fehlgeschlagen: {error}").into();
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
     /// After the first frame with the file in it: report and quit.
     fn report_once(&mut self, window: &mut Window) {
         let Some((probe, main_ms)) = self.probe.take() else { return };
@@ -806,6 +865,8 @@ impl Render for Notes {
             .on_action(cx.listener(Self::previous_tab))
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::about))
+            .on_action(cx.listener(Self::check_updates))
+            .on_action(cx.listener(Self::install_update))
             // The kit's menu bar is size_full at its root: without a fixed row
             // it takes the whole window.
             .child(div().flex_none().h(px(28.)).child(self.menu_bar.clone()))

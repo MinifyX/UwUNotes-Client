@@ -1,0 +1,2 @@
+// The editor's icon, the same one the Tauri app carries.
+1 ICON "../desktop/src-tauri/icons/icon.ico"

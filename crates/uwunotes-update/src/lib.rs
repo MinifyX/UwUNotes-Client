@@ -88,6 +88,8 @@
 //! Which of the three a copy is gets decided at run time, not by `cfg`, so
 //! every path below compiles — and is linted and tested — on every system.
 
+pub mod feed;
+
 use std::fs::File;
 use std::io::Read as _;
 use std::path::{Path, PathBuf};

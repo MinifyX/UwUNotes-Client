@@ -16,9 +16,10 @@ uwunotes-fs.workspace = true
 base64 = "0.22"
 minisign-verify = "0.2"
 serde.workspace = true
+# The feed, for the native app: what is newer, and the JSON it comes as.
+semver.workspace = true
+serde_json.workspace = true
 # A folder only this user can open, for a checked .deb or .rpm on its way to
 # the package manager. The updater plugin uses the same crate.
 tempfile.workspace = true
 
-[dev-dependencies]
-serde_json.workspace = true
