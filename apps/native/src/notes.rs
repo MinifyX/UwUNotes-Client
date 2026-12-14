@@ -85,6 +85,9 @@ pub struct Notes {
     /// Saves so far: each one gets its own short Nyu cheer.
     saves: usize,
     probe: Option<(PathBuf, f64)>,
+    /// The Plugins menu's panels, windows and dictionaries; empty until used.
+    pub(crate) plugins: crate::plugins::PluginState,
+    window_handle: AnyWindowHandle,
     /// A newer version the feed offered, until it is installed.
     offer: Option<uwunotes_update::feed::Offer>,
     _subscriptions: Vec<Subscription>,
@@ -126,6 +129,8 @@ impl Notes {
             tab_scroll: ScrollHandle::new(),
             offer: None,
             probe,
+            plugins: Default::default(),
+            window_handle: window.window_handle(),
             _subscriptions: subscriptions,
         };
         // Quietly, once per start; never during a startup measurement.
@@ -222,6 +227,7 @@ impl Notes {
             }
         });
         doc.body = Body::Live(pane, subscription);
+        crate::plugins::spell::apply(self, cx);
     }
 
     fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
@@ -646,6 +652,7 @@ impl Notes {
         }
         apply_appearance(window, cx);
         nyu::set_mode(settings.nyu.to_uwu(), cx);
+        crate::plugins::spell::apply(self, cx);
         self.rebuild_menus(cx);
         cx.notify();
     }
@@ -825,6 +832,53 @@ pub fn apply_appearance(window: &mut Window, cx: &mut App) {
     }
 }
 
+/// What the plugins may see of the window (`plugins/`).
+impl Notes {
+    fn editor_in(doc: &Doc, cx: &App) -> Option<Entity<EditorState>> {
+        match &doc.body {
+            Body::Live(pane, _) => Some(pane.read(cx).state.clone()),
+            Body::Parked(_) | Body::Large(_) => None,
+        }
+    }
+
+    pub(crate) fn active_editor(&self, cx: &App) -> Option<Entity<EditorState>> {
+        Self::editor_in(self.docs.get(self.active)?, cx)
+    }
+
+    pub(crate) fn active_doc_id(&self) -> Option<String> {
+        self.docs.get(self.active).map(|d| d.id.clone())
+    }
+
+    pub(crate) fn active_file(&self) -> Option<&OnDisk> {
+        self.docs.get(self.active)?.file.as_ref()
+    }
+
+    pub(crate) fn doc_name(&self, id: &str) -> Option<String> {
+        self.docs.iter().find(|d| d.id == id).map(|d| d.name.clone())
+    }
+
+    pub(crate) fn editor_of(&self, id: &str, cx: &App) -> Option<Entity<EditorState>> {
+        Self::editor_in(self.docs.iter().find(|d| d.id == id)?, cx)
+    }
+
+    /// Every tab that has an editor: id, editor, file.
+    pub(crate) fn live_editors(&self, cx: &App) -> Vec<(String, Entity<EditorState>, Option<PathBuf>)> {
+        self.docs
+            .iter()
+            .filter_map(|d| Some((d.id.clone(), Self::editor_in(d, cx)?, d.file.as_ref().map(|f| f.path.clone()))))
+            .collect()
+    }
+
+    pub(crate) fn window_handle(&self) -> Option<AnyWindowHandle> {
+        Some(self.window_handle)
+    }
+
+    pub(crate) fn set_status(&mut self, status: impl Into<SharedString>, cx: &mut Context<Self>) {
+        self.status = status.into();
+        cx.notify();
+    }
+}
+
 impl Render for Notes {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.report_once(window);
@@ -845,7 +899,8 @@ impl Render for Notes {
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
         let status = self.status_line();
-        v_flex()
+        let panels = crate::plugins::panels(&self.plugins, cx);
+        let root = v_flex()
             .size_full()
             .bg(background)
             .text_color(foreground)
@@ -866,7 +921,8 @@ impl Render for Notes {
             .on_action(cx.listener(Self::open_settings))
             .on_action(cx.listener(Self::about))
             .on_action(cx.listener(Self::check_updates))
-            .on_action(cx.listener(Self::install_update))
+            .on_action(cx.listener(Self::install_update));
+        crate::plugins::register(root, cx)
             // The kit's menu bar is size_full at its root: without a fixed row
             // it takes the whole window.
             .child(div().flex_none().h(px(28.)).child(self.menu_bar.clone()))
@@ -887,6 +943,7 @@ impl Render for Notes {
                         )
                     }),
             )
+            .children(panels)
             .child(
                 StatusBar::new()
                     .start(status)

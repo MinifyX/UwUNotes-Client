@@ -165,7 +165,7 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
         menus.push(Menu::new("Einstellungen").items([MenuItem::action("Einstellungen…", OpenSettings)]));
     }
     menus.extend([
-        Menu::new("Plugins").items([MenuItem::action("Noch keine Plugins", About).disabled(true)]),
+        crate::plugins::menu(&settings.plugins),
         Menu::new("Hilfe").items([
             MenuItem::action("Nach Updates suchen…", CheckUpdates),
             MenuItem::action("Update installieren", InstallUpdate),
