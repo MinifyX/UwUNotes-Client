@@ -121,7 +121,10 @@ jobs:
           retention-days: 7
 
   macos:
-    runs-on: macos-latest
+    # Intel rather than macos-latest: GitHub's Apple Silicon runners are short
+    # of capacity (Dec 2026), and a job nobody picks up fails after ~16 min.
+    # Apple's toolchain builds the arm64 half on Intel just the same.
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
