@@ -34,6 +34,8 @@ actions!(
         ToggleLineNumbers,
         OpenSettings,
         About,
+        CheckUpdates,
+        InstallUpdate,
     ]
 );
 
@@ -164,7 +166,12 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
     }
     menus.extend([
         crate::plugins::menu(&settings.plugins),
-        Menu::new("Hilfe").items([MenuItem::action("Über UwUNotes", About)]),
+        Menu::new("Hilfe").items([
+            MenuItem::action("Nach Updates suchen…", CheckUpdates),
+            MenuItem::action("Update installieren", InstallUpdate),
+            MenuItem::separator(),
+            MenuItem::action("Über UwUNotes", About),
+        ]),
     ]);
     menus
 }

@@ -96,3 +96,23 @@ jobs:
           name: uwunotes-native-windows-x64
           path: apps/native/target/release/uwunotes.exe
           retention-days: 7
+      # A picture of the window for review: two files open, the system's light theme.
+      - name: Screenshot
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $app = Start-Process apps/native/target/release/uwunotes.exe -ArgumentList 'README.md','apps/native/src/main.rs' -PassThru
+          Start-Sleep -Seconds 5
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bitmap = New-Object System.Drawing.Bitmap $screen.Width, $screen.Height
+          [System.Drawing.Graphics]::FromImage($bitmap).CopyFromScreen($screen.Location, [System.Drawing.Point]::Empty, $screen.Size)
+          $bitmap.Save("$PWD\native-screenshot.png")
+          Stop-Process -Id $app.Id
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: uwunotes-native-screenshot
+          path: native-screenshot.png
+          retention-days: 7
+          if-no-files-found: ignore
