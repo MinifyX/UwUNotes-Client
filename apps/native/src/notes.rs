@@ -236,14 +236,6 @@ impl Notes {
         crate::plugins::spell::apply(self, cx);
     }
 
-    /// The editor of the active tab, once it has one.
-    pub(crate) fn active_editor(&self, cx: &App) -> Option<Entity<EditorState>> {
-        match &self.docs.get(self.active)?.body {
-            Body::Live(pane, _) => Some(pane.read(cx).state.clone()),
-            Body::Parked(_) | Body::Large(_) => None,
-        }
-    }
-
     pub(crate) fn activate(&mut self, ix: usize, window: &mut Window, cx: &mut Context<Self>) {
         if self.docs.is_empty() {
             return;
