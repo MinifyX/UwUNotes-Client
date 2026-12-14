@@ -19,7 +19,7 @@ From 0.2.0 on, an installed UwUNotes says so when there is a newer version.
   The setup window needs **Microsoft Edge WebView2**: Windows 11 always has it,
   Windows 10 usually. If it is missing, the setup offers to fetch it. The editor
   itself draws on its own and does not need it.
-- **macOS**, on Apple Silicon or Intel — see [macOS](#macos). Built by every
+- **macOS** on Apple Silicon (M1 or newer); 0.9.x is the last version for Intel Macs — see [macOS](#macos). Built by every
   release, tried far less than Windows.
 - **Linux, x86_64 or arm64**, with Vulkan graphics (Mesa does it) — see
   [Linux](#linux). Built by every release, tried far less than Windows.
@@ -38,14 +38,14 @@ Releases are on the
 newest one at the top and download, under **Assets**, the one file for your
 system:
 
-| System                          | File                                                       |
-| ------------------------------- | ---------------------------------------------------------- |
-| Windows (x64)                   | `UwUNotes-windows-x64-setup.exe`                           |
-| Windows on ARM                  | `UwUNotes-windows-arm64-setup.exe`                         |
-| macOS (Intel and Apple Silicon) | `UwUNotes-macos-universal.dmg`                             |
-| Ubuntu, Debian, Mint            | `UwUNotes-linux-x64.deb` (ARM: `UwUNotes-linux-arm64.deb`) |
-| Arch, CachyOS, Manjaro          | UwUNotes' own pacman repository — see [Linux](#linux)      |
-| Fedora, openSUSE, any Linux     | `UwUNotes-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)    |
+| System                      | File                                                       |
+| --------------------------- | ---------------------------------------------------------- |
+| Windows (x64)               | `UwUNotes-windows-x64-setup.exe`                           |
+| Windows on ARM              | `UwUNotes-windows-arm64-setup.exe`                         |
+| macOS (Apple Silicon)       | `UwUNotes-macos-arm64.dmg`                                 |
+| Ubuntu, Debian, Mint        | `UwUNotes-linux-x64.deb` (ARM: `UwUNotes-linux-arm64.deb`) |
+| Arch, CachyOS, Manjaro      | UwUNotes' own pacman repository — see [Linux](#linux)      |
+| Fedora, openSUSE, any Linux | `UwUNotes-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)    |
 
 The names carry no version, so
 `https://github.com/MinifyX/UwUNotes-Client/releases/latest/download/<file>` is
@@ -122,9 +122,9 @@ to disk and closed itself before the setup starts.
 
 ## macOS
 
-**One disk image for every Mac.** `UwUNotes-macos-universal.dmg` carries the
-editor for Apple Silicon and for Intel, and each Mac runs its own half. (0.4.x
-had one image per processor; this one installs over either.)
+**Apple Silicon only.** `UwUNotes-macos-arm64.dmg` is for Macs with an M chip.
+From 1.0 on there is no Intel build any more; 0.9.x, from the releases page, is
+the last version for Intel Macs.
 
 **The first start.** Open the disk image and double-click **UwUNotes Setup**.
 macOS will most likely refuse with "cannot be opened because the developer
@@ -296,8 +296,7 @@ pnpm build:setup --native
 That builds the editor, packs it into the setup, and leaves the setup for the
 system you are on in `target/release` in the repository root:
 `UwUNotes-Setup-<version>.exe` (`…-windows-arm64.exe` on ARM),
-`…-macos-universal.dmg` (with both Rust targets installed:
-`rustup target add aarch64-apple-darwin x86_64-apple-darwin`), or
+`…-macos-arm64.dmg`, or
 `…-linux-x86_64.tar.gz`. The `.deb` and the portable folder come from
 `node scripts/build-native.mjs --linux`, into the same folder. Without the
 project's signing key in the environment it says so and writes no `.sig`, which
@@ -461,7 +460,7 @@ Ab 0.2.0 meldet sich ein installiertes UwUNotes, wenn es etwas Neueres gibt.
   Das Setup-Fenster braucht **Microsoft Edge WebView2**: Windows 11 hat es
   immer, Windows 10 meistens. Fehlt es, bietet das Setup an, es zu holen. Der
   Editor selbst zeichnet allein und braucht es nicht.
-- **macOS**, mit Apple Silicon oder Intel — siehe [macOS](#macos-1). Jedes
+- **macOS** mit Apple Silicon (M1 oder neuer); 0.9.x ist die letzte Version für Intel-Macs — siehe [macOS](#macos-1). Jedes
   Release baut es, ausprobiert ist es weit weniger als Windows.
 - **Linux, x86_64 oder arm64**, mit Vulkan-Grafik (Mesa kann das) — siehe
   [Linux](#linux-1). Jedes Release baut es, ausprobiert ist es weit weniger als
@@ -481,14 +480,14 @@ Releases stehen auf der
 neueste ganz oben und lade unter **Assets** die eine Datei für dein System
 herunter:
 
-| System                          | Datei                                                      |
-| ------------------------------- | ---------------------------------------------------------- |
-| Windows (x64)                   | `UwUNotes-windows-x64-setup.exe`                           |
-| Windows auf ARM                 | `UwUNotes-windows-arm64-setup.exe`                         |
-| macOS (Intel und Apple Silicon) | `UwUNotes-macos-universal.dmg`                             |
-| Ubuntu, Debian, Mint            | `UwUNotes-linux-x64.deb` (ARM: `UwUNotes-linux-arm64.deb`) |
-| Arch, CachyOS, Manjaro          | UwUNotes' eigenes pacman-Repo — siehe [Linux](#linux-1)    |
-| Fedora, openSUSE, jedes Linux   | `UwUNotes-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)    |
+| System                        | Datei                                                      |
+| ----------------------------- | ---------------------------------------------------------- |
+| Windows (x64)                 | `UwUNotes-windows-x64-setup.exe`                           |
+| Windows auf ARM               | `UwUNotes-windows-arm64-setup.exe`                         |
+| macOS (Apple Silicon)         | `UwUNotes-macos-arm64.dmg`                                 |
+| Ubuntu, Debian, Mint          | `UwUNotes-linux-x64.deb` (ARM: `UwUNotes-linux-arm64.deb`) |
+| Arch, CachyOS, Manjaro        | UwUNotes' eigenes pacman-Repo — siehe [Linux](#linux-1)    |
+| Fedora, openSUSE, jedes Linux | `UwUNotes-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)    |
 
 Die Namen tragen keine Version, also ist
 `https://github.com/MinifyX/UwUNotes-Client/releases/latest/download/<Datei>`
@@ -571,9 +570,9 @@ Setup startet.
 
 ## macOS
 
-**Ein Image für jeden Mac.** `UwUNotes-macos-universal.dmg` enthält den Editor
-für Apple Silicon und für Intel, und jeder Mac startet seine Hälfte. (0.4.x hatte
-ein Image pro Prozessor; dieses installiert über beide.)
+**Nur Apple Silicon.** `UwUNotes-macos-arm64.dmg` ist für Macs mit M-Chip. Ab
+1.0 gibt es keinen Intel-Build mehr; 0.9.x von der Releases-Seite ist die letzte
+Version für Intel-Macs.
 
 **Der erste Start.** Öffne das Image und doppelklicke **UwUNotes Setup**. macOS
 lehnt das sehr wahrscheinlich ab: „kann nicht geöffnet werden, da der Entwickler
@@ -749,8 +748,7 @@ pnpm build:setup --native
 
 Das baut den Editor, packt ihn ins Setup und legt das Setup für dein System nach
 `target/release` im Wurzelverzeichnis: `UwUNotes-Setup-<version>.exe`
-(`…-windows-arm64.exe` auf ARM), `…-macos-universal.dmg` (mit beiden
-Rust-Targets: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`) oder
+(`…-windows-arm64.exe` auf ARM), `…-macos-arm64.dmg` oder
 `…-linux-x86_64.tar.gz`. Das `.deb` und den portablen Ordner baut
 `node scripts/build-native.mjs --linux`, in denselben Ordner. Ohne den
 Signaturschlüssel des Projekts in der Umgebung sagt es das und schreibt keine
