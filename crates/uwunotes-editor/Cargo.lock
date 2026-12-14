@@ -7462,7 +7462,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-fs"
-version = "0.9.0"
+version = "1.0.0"
 dependencies = [
  "chardetng",
  "digest 0.10.7",

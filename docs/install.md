@@ -272,7 +272,7 @@ You need:
 - On Windows the Visual Studio C++ Build Tools, on a Mac Xcode's command line
   tools, on Linux the `-dev` packages GPUI builds against
   (`libxkbcommon-x11-dev libwayland-dev libfontconfig-dev libx11-xcb-dev
-  libxcb1-dev` on Debian and Ubuntu)
+libxcb1-dev` on Debian and Ubuntu)
 - For the setup only: **Node.js 22 or newer**, **pnpm 11** (`corepack enable`)
   and the [Tauri prerequisites](https://tauri.app/start/prerequisites/), because
   the setup window is still a Tauri app
@@ -380,9 +380,9 @@ the session, the settings and the macros stay where they are either way.
 
 ## Where your data lives
 
-| What                                        | Where                                                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------- |
-| Open tabs and unsaved text, one draft per buffer | `%APPDATA%\app.uwunotes.native\session\` |
+| What                                             | Where                                         |
+| ------------------------------------------------ | --------------------------------------------- |
+| Open tabs and unsaved text, one draft per buffer | `%APPDATA%\app.uwunotes.native\session\`      |
 | Settings                                         | `%APPDATA%\app.uwunotes.native\settings.json` |
 
 On a Mac the same folder is `~/Library/Application Support/app.uwunotes.native`,
@@ -726,7 +726,7 @@ Du brauchst:
 - Unter Windows die Visual Studio C++ Build Tools, auf dem Mac die
   Kommandozeilenwerkzeuge von Xcode, unter Linux die `-dev`-Pakete, gegen die
   GPUI baut (`libxkbcommon-x11-dev libwayland-dev libfontconfig-dev
-  libx11-xcb-dev libxcb1-dev` unter Debian und Ubuntu)
+libx11-xcb-dev libxcb1-dev` unter Debian und Ubuntu)
 - Nur fürs Setup: **Node.js 22 oder neuer**, **pnpm 11** (`corepack enable`)
   und die [Tauri-Voraussetzungen](https://tauri.app/start/prerequisites/), weil
   das Setup-Fenster noch eine Tauri-App ist
@@ -835,9 +835,9 @@ Sitzung, Einstellungen und Makros bleiben in beiden Fällen, wo sie sind.
 
 ## Wo deine Daten liegen
 
-| Was                                               | Wo                                                                          |
-| ------------------------------------------------- | --------------------------------------------------------------------------- |
-| Offene Tabs und ungespeicherter Text, ein Entwurf pro Puffer | `%APPDATA%\app.uwunotes.native\session\` |
+| Was                                                          | Wo                                            |
+| ------------------------------------------------------------ | --------------------------------------------- |
+| Offene Tabs und ungespeicherter Text, ein Entwurf pro Puffer | `%APPDATA%\app.uwunotes.native\session\`      |
 | Einstellungen                                                | `%APPDATA%\app.uwunotes.native\settings.json` |
 
 Auf dem Mac ist derselbe Ordner `~/Library/Application Support/app.uwunotes.native`,
