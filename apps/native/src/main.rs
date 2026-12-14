@@ -1,3 +1,6 @@
+// A release build is a window, not a console program: no black box beside it on Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! UwUNotes, native.
 //!
 //! One window with tabs, the classic menu bar and settings. Every tab, saved or
