@@ -34,6 +34,26 @@ fn switch(get: fn(&Settings) -> bool, set: fn(&mut Settings, bool)) -> SettingFi
     SettingField::switch(move |cx| get(AppSettings::get(cx)), move |on, cx| AppSettings::update(cx, |s| set(s, on)))
 }
 
+/// One switch per plugin, with its sentence; the "Plugins" menu follows at once.
+fn plugins_page() -> SettingPage {
+    let items = crate::plugins::PLUGINS.iter().map(|plugin| {
+        let id = plugin.id;
+        SettingItem::new(
+            plugin.name,
+            SettingField::switch(
+                move |cx| AppSettings::get(cx).plugins.enabled(id),
+                move |on, cx| AppSettings::update(cx, |s| s.plugins.set_enabled(id, on)),
+            ),
+        )
+        .description(plugin.description)
+    });
+    let mut group = SettingGroup::new().title("Plugins");
+    for item in items {
+        group = group.item(item);
+    }
+    SettingPage::new("Plugins").group(group)
+}
+
 impl Render for SettingsWindow {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = cx.theme();
@@ -59,7 +79,8 @@ impl Render for SettingsWindow {
                                 .description("Ruhig: nur beim Speichern, bei leerem Fenster und bei langer Suche. Nie im Weg."),
                         ),
                     ),
-            ),
+            )
+            .page(plugins_page()),
         )
     }
 }

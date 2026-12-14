@@ -29,8 +29,16 @@ uwunotes-fs = { path = "../../crates/uwunotes-fs" }
 uwunotes-opened = { path = "../../crates/uwunotes-opened" }
 uwunotes-search = { path = "../../crates/uwunotes-search" }
 uwunotes-session = { path = "../../crates/uwunotes-session" }
-# Einfach (blocks, {1+10}, {Nr}) and Regex: the same search as the Tauri app.
+# Plugins: the text logic shared with the Tauri app (formatters, converters,
+# column tools, Mehrfach-Ersetzen), "Befehl ausführen" and the git state for
+# "Vergleichen".
+uwunotes-git = { path = "../../crates/uwunotes-git" }
+uwunotes-run = { path = "../../crates/uwunotes-run" }
 uwunotes-text = { path = "../../crates/uwunotes-text" }
+# Vergleichen: the line diff. Already in the tree through GPUI.
+similar = "2"
+# Rechtschreibung: Hunspell dictionaries in pure Rust, nothing leaves the device.
+spellbook = "0.4"
 # Already in the tree through GPUI: the inbox for files from a second start,
 # and the system's data folder.
 async-channel = "2"
