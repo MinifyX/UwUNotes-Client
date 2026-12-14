@@ -1,0 +1,25 @@
+[package]
+name = "uwunotes-run"
+description = "Plugins → Befehl ausführen: quoting, starting and stopping a shell command for UwUNotes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+# Stopping a command means stopping everything it started: on Unix the process
+# group (killpg), on Windows a job object that also takes the children down
+# when the editor itself goes away. Both crates are already in the build.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_JobObjects",
+    "Win32_System_Threading",
+] }

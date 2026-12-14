@@ -35,9 +35,11 @@ export function CompareBar() {
       ? t('Wähle in beiden Bereichen eine Datei.')
       : differences === 0
         ? t('Keine Unterschiede')
-        : differences === 1
-          ? t('1 Unterschied')
-          : t('{count} Unterschiede', { count: differences });
+        : compare.current !== null
+          ? t('Unterschied {current} von {count}', { current: compare.current, count: differences })
+          : differences === 1
+            ? t('1 Unterschied')
+            : t('{count} Unterschiede', { count: differences });
   const none = !differences;
 
   return (

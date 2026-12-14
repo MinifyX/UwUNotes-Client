@@ -9,6 +9,7 @@
  */
 
 import type { ReactNode } from 'react';
+import { useSettings } from '../../lib/settings';
 import { withHat, type HatId } from './hats';
 import { NYU, NyuFigure, Paw, Sticker } from './Nyu';
 
@@ -248,6 +249,7 @@ export type SceneName = keyof typeof SCENES;
 /**
  * A small illustration of Nyu for empty states. Decorative only. `hat` is
  * whatever the caller decided she wears today; this file does not ask.
+ * Nothing at all when Nyu is switched off.
  */
 export function NyuScene({
   name,
@@ -258,7 +260,9 @@ export function NyuScene({
   className?: string;
   hat?: HatId | null;
 }) {
+  const off = useSettings().nyuMode === 'off';
   const Scene = SCENES[name];
+  if (off) return null;
   return (
     <svg
       viewBox="-10 -10 340 230"

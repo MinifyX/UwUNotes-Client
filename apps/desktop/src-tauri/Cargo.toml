@@ -32,6 +32,7 @@ uwunotes-git.workspace = true
 uwunotes-history.workspace = true
 uwunotes-opened.workspace = true
 uwunotes-search.workspace = true
+uwunotes-run.workspace = true
 uwunotes-session.workspace = true
 # What an update is for this copy and how it is installed; the plugin below
 # only asks the feed and downloads.

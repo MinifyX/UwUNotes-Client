@@ -80,6 +80,11 @@ export type DocMeta = {
    * picked by hand; see `resolveLanguage`.
    */
   detectedLanguage?: string;
+  /**
+   * Opened in the large-file view (`components/LargeFileView.tsx`): Rust reads
+   * it a screen at a time and the state stays empty. Never edited, never saved.
+   */
+  large?: boolean;
 };
 
 export type Doc = {
@@ -242,6 +247,7 @@ type OpenInit = {
   dirty?: boolean;
   /** The `Neu n` number, for a buffer without a path. */
   untitled?: number | null;
+  large?: boolean;
 };
 
 /** Puts a document in the store and returns its id. */
@@ -264,8 +270,9 @@ export function openDoc(init: OpenInit): DocId {
       stamp: init.stamp ?? null,
       lossy: init.lossy ?? false,
       binary: init.binary ?? false,
-      readOnly: init.stamp?.readOnly ?? false,
+      readOnly: init.large || (init.stamp?.readOnly ?? false),
       staleOnDisk: false,
+      large: init.large || undefined,
       // Guessed once here for a note that arrives with text — a restored
       // draft, a note from the trash, a version opened as a tab; typing
       // refreshes it later (`lib/notebook.ts`).
@@ -339,6 +346,9 @@ export function setDocState(id: DocId, state: EditorState) {
   const doc = docs.get(id);
   if (!doc) return;
   if (state === doc.state) return;
+  // The only guard a large file needs: its state is an empty stand-in, and an
+  // edit that got into it would be saved over the real file.
+  if (doc.meta.large && state.doc !== doc.state.doc) return;
   const changed = state.doc !== doc.state.doc;
   doc.state = state;
   if (changed) textChanged(doc);
@@ -353,7 +363,7 @@ export function setDocState(id: DocId, state: EditorState) {
 /** Replaces the text, keeping the undo history — for reloading from disk. */
 export function replaceDocText(id: DocId, text: string) {
   const doc = docs.get(id);
-  if (!doc) return;
+  if (!doc || doc.meta.large) return;
   doc.state = doc.state.update({
     changes: { from: 0, to: doc.state.doc.length, insert: text },
   }).state;

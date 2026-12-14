@@ -58,6 +58,7 @@ import {
   startHistoryTimer,
 } from './history';
 import { t } from './i18n';
+import { isLargeSize, openLargeFile } from './large-files';
 import type { PaneId } from './layout';
 import { suggestedFileName } from './note-title';
 import {
@@ -85,6 +86,8 @@ import {
   showDocNext,
 } from './workspace';
 import { applyDocLanguage } from '../editor/setup';
+import { hexViewEnabled } from '../editor/extensions/hex-view';
+import { openHexView } from './hex-view';
 import { Text, type ChangeSpec, type EditorState } from '@codemirror/state';
 
 /* ── Opening ───────────────────────────────────────────── */
@@ -128,8 +131,30 @@ async function openOnePath(path: string, pane?: PaneId): Promise<DocId | null> {
     return reopened;
   }
 
+  // Asked before reading, so a two-gigabyte log never gets near the editor.
+  const size = (await fileStatus(resolved.path).catch(() => null))?.size ?? 0;
+  if (isLargeSize(size)) {
+    const id = await openLargeFile(resolved.path, resolved.name).catch((error: unknown) => {
+      reportFileError(error, resolved.path);
+      return null;
+    });
+    if (!id) return null;
+    showDoc(id, pane);
+    rememberFile(resolved.path);
+    return id;
+  }
+
   const file = await readTextFile(resolved.path).catch((error: unknown) => {
-    reportFileError(error, resolved.path);
+    // Too large for the editor is not too large to look at.
+    if (asApiError(error).kind === 'tooLarge' && hexViewEnabled()) {
+      toast('error', describeApiError(asApiError(error), resolved.path), {
+        label: t('Hex-Ansicht'),
+        run: () => openHexView(resolved),
+      });
+      playError();
+    } else {
+      reportFileError(error, resolved.path);
+    }
     return null;
   });
   if (!file) return null;
@@ -142,10 +167,14 @@ async function openOnePath(path: string, pane?: PaneId): Promise<DocId | null> {
         { name: resolved.name },
       ),
       [
+        ...(hexViewEnabled()
+          ? [{ id: 'hex', label: t('Hex-Ansicht'), tone: 'primary' as const }]
+          : []),
         { id: 'open', label: t('Trotzdem öffnen'), tone: 'danger' },
         { id: 'cancel', label: t('Abbrechen'), tone: 'quiet' },
       ],
     );
+    if (answer === 'hex') openHexView(resolved);
     if (answer !== 'open') return null;
   }
 
@@ -256,6 +285,7 @@ function save(id: DocId, mode: SaveMode): Promise<boolean> {
 async function saveNow(id: DocId, mode: SaveMode): Promise<boolean> {
   const initial = getMeta(id);
   if (!initial) return false;
+  if (initial.large) return refuseLarge(mode.silent);
 
   // A lossy file is as much at risk as a binary one: the buffer has
   // replacement characters where the original bytes were, and writing it puts
@@ -470,6 +500,7 @@ export async function saveCopyAs(id: DocId): Promise<boolean> {
   const meta = getMeta(id);
   const doc = getDoc(id);
   if (!meta || !doc) return false;
+  if (meta.large) return refuseLarge(false);
   const path = await pickPathFor(meta);
   if (!path) return false;
   // The editor's text as it stands; the save fixups are for the document's
@@ -734,6 +765,12 @@ export async function reopenClosedTab(): Promise<void> {
   if (newest) await restoreTrashed(newest.id);
 }
 
+/** A large file is shown, not loaded: there is no text here to write. */
+function refuseLarge(silent: boolean): false {
+  if (!silent) toast('info', t('Große Dateien sind nur zum Lesen geöffnet.'));
+  return false;
+}
+
 /* ── Reloading and disk changes ────────────────────────── */
 
 export async function reloadDoc(id: DocId): Promise<void> {
@@ -755,7 +792,7 @@ async function reloadFromDisk(
   reason: 'before-reload' | 'external-change' = 'before-reload',
 ): Promise<boolean> {
   const meta = getMeta(id);
-  if (!meta?.path) return false;
+  if (!meta?.path || meta.large) return false;
   // The text the decision to reload was made about. Typing while the file was
   // read means somebody is working in it, and replacing that is not what any
   // of the callers asked for.

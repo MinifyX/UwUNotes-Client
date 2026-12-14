@@ -48,6 +48,7 @@ import { useZen } from './lib/zen';
 import { CompareBar } from './components/CompareBar';
 import { revealFrom, UwuLabels } from '@uwusuite/design';
 import { NativeMenu } from './components/NativeMenu';
+import { OutputPanel } from './components/OutputPanel';
 import { FindBar } from './components/FindBar';
 import { GoToLine } from './components/GoToLine';
 import { Sidebar, SidebarRail } from './components/sidebar/Sidebar';
@@ -57,6 +58,7 @@ import { TitleBar } from './components/TitleBar';
 import { Toasts } from './components/Toasts';
 import { UpdateHint } from './components/UpdateHint';
 import { PromptHost } from './components/PromptHost';
+import { SpellMenuHost } from './components/SpellMenu';
 import { Nyu } from './components/nyu/Nyu';
 import { ZenEdge, ZenHint } from './components/Zen';
 import { hatParts } from './components/nyu/hats';
@@ -78,6 +80,15 @@ const MacroDialog = lazy(() =>
 );
 const SearchPanel = lazy(() =>
   import('./components/SearchPanel').then((m) => ({ default: m.SearchPanel })),
+);
+const RunCommandDialog = lazy(() =>
+  import('./components/RunCommandDialog').then((m) => ({ default: m.RunCommandDialog })),
+);
+const HexDialog = lazy(() =>
+  import('./components/HexDialog').then((m) => ({ default: m.HexDialog })),
+);
+const MultiReplaceDialog = lazy(() =>
+  import('./components/MultiReplaceDialog').then((m) => ({ default: m.MultiReplaceDialog })),
 );
 const SettingsDialog = lazy(() =>
   import('./components/SettingsDialog').then((m) => ({ default: m.SettingsDialog })),
@@ -224,6 +235,7 @@ export function App() {
                 <SearchPanel />
               </Suspense>
             ) : null}
+            <OutputPanel />
           </div>
         </div>
 
@@ -242,6 +254,7 @@ export function App() {
         </Suspense>
         <Toasts />
         <PromptHost />
+        <SpellMenuHost />
 
         {dialog === 'gotoLine' ? <GoToLine /> : null}
         <Suspense fallback={null}>
@@ -250,6 +263,9 @@ export function App() {
           {dialog === 'settings' ? <SettingsDialog /> : null}
           {dialog === 'about' ? <AboutDialog /> : null}
           {dialog === 'hash' ? <HashDialog /> : null}
+          {dialog === 'runCommand' ? <RunCommandDialog /> : null}
+          {dialog === 'hex' ? <HexDialog /> : null}
+          {dialog === 'multiReplace' ? <MultiReplaceDialog /> : null}
           {dialog === 'nyu' ? <NyuDialog /> : null}
         </Suspense>
       </div>

@@ -19,10 +19,11 @@
  * but shows no level, no XP and no achievements.
  */
 
-import { Button, Switch as SuiteSwitch } from '@uwusuite/design';
+import { Button, Segmented, Switch as SuiteSwitch } from '@uwusuite/design';
 import { useId, useMemo, useRef, type ReactNode } from 'react';
 import {
   closeDialog,
+  NYU_MODES,
   NYU_SWITCHES,
   openDialog,
   runCommand,
@@ -62,7 +63,13 @@ import {
   type NyuProgress,
 } from '../../../lib/nyu-progress';
 import { ask } from '../../../lib/prompt';
-import { updateSettings, useSettings, type Settings } from '../../../lib/settings';
+import {
+  nyuLocked,
+  nyuOn,
+  updateSettings,
+  useSettings,
+  type Settings,
+} from '../../../lib/settings';
 import { Modal } from '../../Modal';
 import { HAT_IDS, hatParts, type HatId } from '../hats';
 import { Nyu, Sticker, type NyuMood } from '../Nyu';
@@ -93,7 +100,7 @@ function NyuDialogBody() {
   const progress = useProgress();
   const hat = useNyuHat();
   const tab = useNyuTab();
-  const levels = settings.nyuLevels;
+  const levels = nyuOn(settings, 'nyuLevels');
   const format = useMemo(() => new Intl.NumberFormat(language()), [settings.language]);
   const prefix = useId();
   const tabRefs = useRef(new Map<NyuTab, HTMLButtonElement>());
@@ -197,7 +204,7 @@ function Overview({ progress, format }: { progress: NyuProgress; format: Intl.Nu
     );
     if (answer === 'reset') resetProgress();
   };
-  if (!settings.nyuLevels) return <LevelsOff />;
+  if (!nyuOn(settings, 'nyuLevels')) return <LevelsOff />;
   const unlocked = Object.keys(progress.achievements).length;
   return (
     <div className="nyu-page-stack">
@@ -266,7 +273,7 @@ function Highlight({
 
 function Achievements({ progress }: { progress: NyuProgress }) {
   const settings = useSettings();
-  if (!settings.nyuLevels) return <LevelsOff />;
+  if (!nyuOn(settings, 'nyuLevels')) return <LevelsOff />;
   const rows = achievementRows(progress);
   const done = rows.filter((row) => row.state === 'done').length;
   return (
@@ -316,7 +323,7 @@ function Wardrobe({ progress, settings }: { progress: NyuProgress; settings: Set
     <div className="nyu-page-stack">
       <section className="nyu-page-section">
         <h3 className="nyu-page-title">{t('Was Nyu trägt')}</h3>
-        <HatPicker progress={progress} occasions={settings.nyuOccasions} />
+        <HatPicker progress={progress} occasions={nyuOn(settings, 'nyuOccasions')} />
       </section>
       <section className="nyu-page-section">
         <h3 className="nyu-page-title">
@@ -325,7 +332,7 @@ function Wardrobe({ progress, settings }: { progress: NyuProgress; settings: Set
             {progress.seen.length} / {occasionRows(progress).length}
           </span>
         </h3>
-        {settings.nyuOccasions ? null : (
+        {nyuOn(settings, 'nyuOccasions') ? null : (
           <p className="nyu-page-empty">{t('Anlässe sind ausgeschaltet.')}</p>
         )}
         <ul className="nyu-occasions">
@@ -478,7 +485,7 @@ function Secrets({ progress }: { progress: NyuProgress }) {
           {found} / {rows.length}
         </span>
       </h3>
-      {!settings.nyuGimmicks || !settings.nyuLevels ? (
+      {!nyuOn(settings, 'nyuGimmicks') || !nyuOn(settings, 'nyuLevels') ? (
         <p className="nyu-page-empty">
           {t('Nyu merkt sich Geheimnisse nur mit eingeschalteten Spielereien und Erfolgen.')}
         </p>
@@ -525,6 +532,12 @@ const SWITCH_HINTS: Record<(typeof NYU_SWITCHES)[number]['key'], string> = {
 function NyuSettings({ settings }: { settings: Settings }) {
   return (
     <div className="nyu-page-stack">
+      <Segmented
+        label={t('Wie viel Nyu')}
+        value={settings.nyuMode}
+        options={NYU_MODES.map(({ mode, label }) => ({ value: mode, label: t(label) }))}
+        onChange={(nyuMode) => updateSettings({ nyuMode })}
+      />
       <div className="nyu-switches">
         {NYU_SWITCHES.map(({ id, key, title }) => (
           <Switch
@@ -532,7 +545,10 @@ function NyuSettings({ settings }: { settings: Settings }) {
             label={t(title)}
             hint={t(SWITCH_HINTS[key])}
             checked={settings[key]}
-            disabled={key === 'nyuTips' && !settings.nyuCompanion}
+            disabled={
+              key !== 'pomodoroButton' &&
+              ((key === 'nyuTips' && !settings.nyuCompanion) || nyuLocked(settings, key))
+            }
             onChange={(value) => updateSettings({ [key]: value })}
           />
         ))}

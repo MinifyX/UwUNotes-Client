@@ -15,6 +15,7 @@ uwunotes-git = { path = "crates/uwunotes-git" }
 uwunotes-history = { path = "crates/uwunotes-history" }
 uwunotes-opened = { path = "crates/uwunotes-opened" }
 uwunotes-search = { path = "crates/uwunotes-search" }
+uwunotes-run = { path = "crates/uwunotes-run" }
 uwunotes-session = { path = "crates/uwunotes-session" }
 uwunotes-update = { path = "crates/uwunotes-update" }
 
