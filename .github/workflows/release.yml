@@ -235,10 +235,10 @@ jobs:
 
   macos:
     needs: check
-    # One image for both kinds of Mac, built on the Apple Silicon runner: the
-    # Intel half is a cross-compile, which Apple's toolchain does natively and
-    # which queues far sooner than an Intel runner does.
-    runs-on: macos-latest
+    # Intel rather than macos-latest: GitHub's Apple Silicon runners are short
+    # of capacity (Dec 2026), and a job nobody picks up fails after ~16 min.
+    # Apple's toolchain builds the arm64 half on Intel just the same.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
