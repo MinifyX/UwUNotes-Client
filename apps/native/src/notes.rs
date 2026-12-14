@@ -12,7 +12,8 @@ use std::time::Duration;
 
 use gpui_kit::component::input::{EditorState, InputEvent};
 use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _, GlobalState};
+use gpui_kit::component::highlighter::HighlightTheme;
+use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _, GlobalState, Theme};
 use uwu_gpui::{nyu, Button, NyuCheer, NyuEmpty, NyuScene, ButtonSize, Icon, StatusBar, TabItem, Tabs, UwuTheme, UwuThemeExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
@@ -811,6 +812,17 @@ pub fn apply_appearance(window: &mut Window, cx: &mut App) {
     if current.dark != dark {
         UwuTheme::new(dark, current.high_contrast).apply(cx);
     }
+    // The UwU theme set has no syntax section, so the kit keeps the highlight
+    // theme it started with: a light editor background under light dark-mode
+    // text. Take the kit's syntax colours for the mode, and the background
+    // from the UwU theme (an unset editor background falls back to it).
+    let mut highlight = if dark { HighlightTheme::default_dark() } else { HighlightTheme::default_light() }.as_ref().clone();
+    highlight.style.editor_background = None;
+    let theme = Theme::global_mut(cx);
+    if *theme.highlight_theme != highlight {
+        theme.highlight_theme = std::sync::Arc::new(highlight);
+        cx.refresh_windows();
+    }
 }
 
 impl Render for Notes {
@@ -855,7 +867,9 @@ impl Render for Notes {
             .on_action(cx.listener(Self::about))
             .on_action(cx.listener(Self::check_updates))
             .on_action(cx.listener(Self::install_update))
-            .child(self.menu_bar.clone())
+            // The kit's menu bar is size_full at its root: without a fixed row
+            // it takes the whole window.
+            .child(div().flex_none().h(px(28.)).child(self.menu_bar.clone()))
             .child(self.render_tabs(cx))
             .child(
                 div()

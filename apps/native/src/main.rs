@@ -1,3 +1,6 @@
+// A release build is a window, not a console program: no black box beside it on Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 //! UwUNotes, native.
 //!
 //! One window with tabs, the classic menu bar and settings. Every tab, saved or
@@ -8,9 +11,6 @@
 //! `UWUNOTES_STARTUP_PROBE` makes it write its marks and memory as one JSON
 //! line once the file is on screen, and quit; `scripts/bench-native.mjs` runs
 //! it repeatedly. A probe run leaves the user's session and settings alone.
-
-// No console window behind the editor on Windows.
-#![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod instance;
 mod menus;
