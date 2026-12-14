@@ -21,6 +21,7 @@ import { languages as bundledLanguages } from '@codemirror/language-data';
 import type { Extension } from '@codemirror/state';
 import type { DocMeta } from '../lib/documents';
 import { ciscoIos } from './lang/cisco-ios';
+import { loadUdlSpecs, saveUdlSpecs, udlLanguage, type UdlSpec } from './lang/udl';
 
 export type LanguageEntry = {
   /** Stable across releases: it is stored in the session as `languageOverride`. */
@@ -168,8 +169,26 @@ const LONG_TAIL: LanguageEntry[] = bundledLanguages
     load: () => description.load().then((support) => support.extension),
   }));
 
-/** First class, then the long tail, then plain text as the last resort. */
-export const LANGUAGES: LanguageEntry[] = [...FIRST_CLASS, ...LONG_TAIL, PLAIN_TEXT];
+function udlEntry(spec: UdlSpec): LanguageEntry {
+  return {
+    id: spec.id,
+    name: `${spec.name} (Notepad++)`,
+    extensions: spec.extensions,
+    load: async () => udlLanguage(spec),
+  };
+}
+
+/**
+ * Imported Notepad++ languages, then first class, then the long tail, then
+ * plain text as the last resort. Imported ones go first because in Notepad++
+ * a UDL's extension beats the built-in grammar, and the user chose it.
+ */
+export const LANGUAGES: LanguageEntry[] = [
+  ...loadUdlSpecs().map(udlEntry),
+  ...FIRST_CLASS,
+  ...LONG_TAIL,
+  PLAIN_TEXT,
+];
 
 const byId = new Map(LANGUAGES.map((entry) => [entry.id, entry]));
 const byFilename = new Map<string, LanguageEntry>();
@@ -218,6 +237,24 @@ const EXTRA_FILENAMES: Record<string, string> = {
 for (const [filename, key] of Object.entries(EXTRA_FILENAMES)) {
   const entry = byId.get(key) ?? byExtension.get(key);
   if (entry) byFilename.set(filename, entry);
+}
+
+/**
+ * Adds (or replaces, by id) imported languages, stores them, and makes them
+ * pickable and matchable straight away — no restart.
+ */
+export function addUserLanguages(specs: readonly UdlSpec[]): void {
+  if (specs.length === 0) return;
+  const ids = new Set(specs.map((spec) => spec.id));
+  saveUdlSpecs([...loadUdlSpecs().filter((spec) => !ids.has(spec.id)), ...specs]);
+  for (const spec of specs) {
+    const entry = udlEntry(spec);
+    const old = LANGUAGES.findIndex((existing) => existing.id === spec.id);
+    if (old >= 0) LANGUAGES.splice(old, 1);
+    LANGUAGES.unshift(entry);
+    byId.set(entry.id, entry);
+    for (const extension of entry.extensions) byExtension.set(extension, entry);
+  }
 }
 
 /** Languages a file name may resolve to that its content is allowed to overrule. */

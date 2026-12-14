@@ -24,6 +24,7 @@
 import {
   asApiError,
   dropDraft,
+  fileStatus,
   loadSession,
   readDraft,
   readTextFile,
@@ -52,6 +53,7 @@ import { bookmarksForSession, restoreBookmarks, sanitizeBookmarkLines } from './
 import { describeApiError, newFile } from './files';
 import { sanitizeTabColor } from './tabs';
 import { t } from './i18n';
+import { isLargeSize, openLargeFile } from './large-files';
 import { newPaneId, paneIds, sanitizeLayout, type LayoutNode, type PaneId } from './layout';
 import { previewForSession, setPreviewOpen } from './preview';
 import { emitNyu } from './nyu-events';
@@ -316,6 +318,8 @@ async function restoreDocument(
   }
 
   try {
+    const size = (await fileStatus(entry.path).catch(() => null))?.size ?? 0;
+    if (isLargeSize(size)) return await openLargeFile(entry.path, entry.name, entry.docId);
     const file = await readTextFile(entry.path);
     const id = openLoadedFile(file, entry.name, entry.docId);
     if (entry.language) patchMeta(id, { languageOverride: entry.language });

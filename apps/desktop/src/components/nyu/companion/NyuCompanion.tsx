@@ -25,7 +25,7 @@ import { t, useLanguage } from '../../../lib/i18n';
 import { petCompanion } from '../../../lib/nyu';
 import { onLook, useLife, type Burst, type Pose } from '../../../lib/nyu-life';
 import { useNyuHat } from '../../../lib/nyu-progress';
-import { useSettings } from '../../../lib/settings';
+import { nyuOn, useSettings } from '../../../lib/settings';
 import { withHat } from '../hats';
 import { NYU, NyuFigure, Paw, type NyuMood } from '../Nyu';
 import { occasionsOn, type Occasion } from '../occasions';
@@ -97,7 +97,7 @@ export function NyuCompanion() {
 
   const mood: NyuMood = reaction?.mood ?? POSE_MOOD[pose];
   const canLook = mood === 'happy';
-  const visible = settings.nyuCompanion;
+  const visible = nyuOn(settings, 'nyuCompanion');
 
   // Blinking: now and then, at an irregular pace, only while her eyes are open
   // and somebody could see it. A hidden window stops the timer altogether
@@ -158,7 +158,7 @@ export function NyuCompanion() {
     <Paw x={232} y={120} className="nyu-wave" />
   ) : null;
   const parts = withHat(hat, { front: paws });
-  const occasion = propOccasion(settings.nyuOccasions);
+  const occasion = propOccasion(nyuOn(settings, 'nyuOccasions'));
 
   return (
     <div

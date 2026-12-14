@@ -81,6 +81,8 @@ export type Settings = {
   ensureFinalNewlineOnSave: boolean;
   /** Seconds between automatic saves of a file that has a path; 0 is off. */
   autosaveSeconds: number;
+  /** From this many megabytes on a file opens read-only in the large-file view. */
+  largeFileMb: number;
 
   /** Zeitreise: automatic versions of every file and note. See `lib/history.ts`. */
   history: boolean;
@@ -102,6 +104,12 @@ export type Settings = {
   sounds: boolean;
   soundVolume: number;
 
+  /**
+   * How much Nyu does at all. `quiet` keeps her to calm moments (an empty tab,
+   * a save, a long search) and silences tips, gimmicks and level toasts; `off`
+   * hides her everywhere. The switches below fine-tune `normal`. See {@link nyuOn}.
+   */
+  nyuMode: NyuMode;
   /** The little Nyu at the left end of the status bar. */
   nyuCompanion: boolean;
   /** Easter eggs, petting reactions and cameos: the parts of Nyu that are pure play. */
@@ -139,6 +147,8 @@ export const FONT_SIZE_MIN = 8;
 export const FONT_SIZE_MAX = 36;
 export const TAB_SIZES = [2, 4, 8] as const;
 export const AUTOSAVE_CHOICES = [0, 30, 60, 300] as const;
+/** Megabytes. 64 is the most the editor itself will load (`MAX_FILE_BYTES`). */
+export const LARGE_FILE_CHOICES = [5, 10, 20, 50, 64] as const;
 export const ZEN_WIDTH_MIN = 40;
 export const ZEN_WIDTH_MAX = 160;
 export const HISTORY_RETENTION_CHOICES = [7, 30, 90, 365] as const;
@@ -184,6 +194,25 @@ export function editorFontStack(family: string, fallback = 'var(--uwu-mono)'): s
   return `"${safe}", ${FONT_FALLBACKS[safe] ?? fallback}`;
 }
 
+export type NyuMode = 'normal' | 'quiet' | 'off';
+
+export type NyuPart = 'nyuCompanion' | 'nyuGimmicks' | 'nyuOccasions' | 'nyuLevels' | 'nyuTips';
+
+/**
+ * A Nyu switch as it acts under `nyuMode`: `off` turns every part off, `quiet`
+ * the parts that speak up on their own (tips, gimmicks, cameos). Read Nyu's
+ * switches through this, never `settings.nyuX` directly.
+ */
+export function nyuOn(settings: Settings, part: NyuPart): boolean {
+  return !nyuLocked(settings, part) && settings[part];
+}
+
+/** Whether `nyuMode` overrides this switch, so the settings grey it out. */
+export function nyuLocked(settings: Settings, part: NyuPart): boolean {
+  if (settings.nyuMode === 'off') return true;
+  return settings.nyuMode === 'quiet' && (part === 'nyuGimmicks' || part === 'nyuTips');
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   language: 'system',
   // Dark by default, unlike its siblings: an editor is stared at for hours.
@@ -220,6 +249,7 @@ export const DEFAULT_SETTINGS: Settings = {
   trimTrailingWhitespaceOnSave: false,
   ensureFinalNewlineOnSave: false,
   autosaveSeconds: 0,
+  largeFileMb: 20,
 
   history: true,
   historyRetentionDays: 30,
@@ -236,6 +266,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sounds: false,
   soundVolume: 0.35,
 
+  nyuMode: 'quiet',
   nyuCompanion: true,
   nyuGimmicks: true,
   nyuOccasions: true,
@@ -325,6 +356,7 @@ export function sanitize(raw: unknown): Settings {
     ),
     ensureFinalNewlineOnSave: bool(input.ensureFinalNewlineOnSave, d.ensureFinalNewlineOnSave),
     autosaveSeconds: oneOf(input.autosaveSeconds, AUTOSAVE_CHOICES, d.autosaveSeconds),
+    largeFileMb: oneOf(input.largeFileMb, LARGE_FILE_CHOICES, d.largeFileMb),
 
     history: bool(input.history, d.history),
     historyRetentionDays: oneOf(
@@ -343,6 +375,7 @@ export function sanitize(raw: unknown): Settings {
     sounds: bool(input.sounds, d.sounds),
     soundVolume: num(input.soundVolume, 0, 1, d.soundVolume),
 
+    nyuMode: oneOf(input.nyuMode, ['normal', 'quiet', 'off'] as const, d.nyuMode),
     nyuCompanion: bool(input.nyuCompanion, d.nyuCompanion),
     nyuGimmicks: bool(input.nyuGimmicks, d.nyuGimmicks),
     nyuOccasions: bool(input.nyuOccasions, d.nyuOccasions),
@@ -431,7 +464,7 @@ export function subscribeSettings(listener: () => void): () => void {
 }
 
 export function useSettings(): Settings {
-  return useSyncExternalStore(subscribeSettings, getSettings);
+  return useSyncExternalStore(subscribeSettings, getSettings, getSettings);
 }
 
 /** The app's own version, for the About box and the session file. */

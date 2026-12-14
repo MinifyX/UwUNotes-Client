@@ -23,6 +23,9 @@
 //! - [`sandbox_access`] — the Mac App Store sandbox's bookmarks, so the last
 //!   session's files open again after a restart
 //!
+//! Search, git, "Open with" and the update checks' rules live in
+//! `uwunotes-search`, `uwunotes-git`, `uwunotes-opened` and `uwunotes-update`.
+//!
 //! What this layer deliberately does not do: anything worth a unit test. A
 //! command that grows a second `if` has grown logic, and that logic belongs in
 //! a crate.
@@ -32,6 +35,7 @@ mod files;
 mod fonts;
 mod git;
 mod history;
+mod large;
 mod menu;
 mod opened;
 mod quit;
@@ -44,10 +48,8 @@ mod system;
 #[cfg(feature = "self-update")]
 mod updates;
 
-use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 use tauri::Manager as _;
 use uwunotes_fs::FsError;
@@ -65,9 +67,8 @@ pub(crate) struct AppState {
     /// can find their own session file without being told to guess.
     pub config_directory: PathBuf,
     /// The cancellation flag of every search that is still walking, by the id
-    /// the page gave it. An entry outlives its walk by a moment: the command
-    /// that started it removes its own flag when the thread comes back.
-    pub searches: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// the page gave it.
+    pub searches: uwunotes_search::Searches,
 }
 
 pub fn run() {
@@ -128,10 +129,11 @@ pub fn run() {
                 directory.join("history"),
             )));
 
+            app.manage(large::LargeFiles::default());
             app.manage(AppState {
                 session: Arc::new(SessionStore::new(&directory)),
                 config_directory: directory,
-                searches: Mutex::new(HashMap::new()),
+                searches: uwunotes_search::Searches::default(),
             });
             // Its own state rather than a field on `AppState`: nothing else in
             // the app has anything to say about updates, and the type it holds
@@ -160,6 +162,11 @@ pub fn run() {
             files::join_path,
             files::hash_text,
             files::hash_file,
+            large::large_open,
+            large::large_index,
+            large::large_lines,
+            large::large_find,
+            large::large_close,
             dialogs::pick_files,
             dialogs::pick_save_path,
             dialogs::pick_folder,
@@ -192,6 +199,7 @@ pub fn run() {
             system::reveal_in_file_manager,
             system::print_page,
             system::update_channel,
+            system::npp_config_dir,
             fonts::system_fonts,
             opened::take_opened_paths,
             #[cfg(feature = "self-update")]

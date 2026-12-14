@@ -1,221 +1,138 @@
-//! UwUNotes, native: the first cut.
+// A release build is a window, not a console program: no black box beside it on Windows.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+//! UwUNotes, native.
 //!
-//! One window, the menu bar, one editor, open and save through `uwunotes-fs`.
-//! It exists to answer one question before anything else is built on GPUI:
-//! does it start fast enough? `UWUNOTES_STARTUP_PROBE` makes it write its
-//! marks and memory as one JSON line once the file is on screen, and quit;
-//! `scripts/bench-native.mjs` runs it repeatedly.
+//! One window with tabs, the classic menu bar and settings. Every tab, saved or
+//! not, survives a restart and a crash (`session`), a second start hands its
+//! files to the running window (`instance`), and nothing keeps running in the
+//! background once the window is closed.
+//!
+//! `UWUNOTES_STARTUP_PROBE` makes it write its marks and memory as one JSON
+//! line once the file is on screen, and quit; `scripts/bench-native.mjs` runs
+//! it repeatedly. A probe run leaves the user's session and settings alone.
+
+mod instance;
+mod menus;
+mod notes;
+mod session;
+mod settings;
+mod settings_window;
+mod update;
+
+mod nyu_files {
+    include!(concat!(env!("OUT_DIR"), "/nyu_files.rs"));
+}
 
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use gpui_kit::component::input::{Editor, EditorState};
-use gpui_kit::component::menu::AppMenuBar;
-use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _};
 use gpui_kit::*;
-use uwunotes_fs::read::{read_file, FileStamp};
-use uwunotes_fs::write::write_file;
+use uwunotes_session::SessionStore;
 
-actions!(uwunotes, [Open, Save, Quit]);
+use crate::menus::{Quit, SetAppearance, SetNyu, ToggleLineNumbers, ToggleSoftWrap};
+use crate::notes::Notes;
+use crate::settings::AppSettings;
 
-fn now_ms() -> f64 {
+/// Named moments of the start, written with the probe report.
+static MARKS: std::sync::Mutex<Vec<(&str, f64)>> = std::sync::Mutex::new(Vec::new());
+
+pub fn probe_mark(name: &'static str) {
+    if let Ok(mut marks) = MARKS.lock() {
+        marks.push((name, now_ms()));
+    }
+}
+
+pub fn probe_marks() -> serde_json::Value {
+    let marks = MARKS.lock().map(|m| m.clone()).unwrap_or_default();
+    serde_json::Value::Object(marks.into_iter().map(|(k, v)| (k.to_owned(), v.into())).collect())
+}
+
+pub fn now_ms() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0.0, |elapsed| elapsed.as_secs_f64() * 1000.0)
 }
 
-/// What saving needs to put the file back the way it was read.
-struct OnDisk {
-    path: PathBuf,
-    encoding: String,
-    bom: bool,
-    eol: uwunotes_fs::encoding::Eol,
-    stamp: FileStamp,
-}
-
-struct Notes {
-    menu_bar: Entity<AppMenuBar>,
-    editor: Entity<EditorState>,
-    file: Option<OnDisk>,
-    status: SharedString,
-    probe: Option<(PathBuf, f64)>,
-}
-
-impl Notes {
-    fn new(path: Option<PathBuf>, main_ms: f64, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let editor = cx.new(|cx| EditorState::new(window, cx).line_number(true));
-        let mut this = Self {
-            menu_bar: AppMenuBar::new(cx),
-            editor,
-            file: None,
-            status: "Neu".into(),
-            probe: std::env::var_os("UWUNOTES_STARTUP_PROBE").map(|p| (PathBuf::from(p), main_ms)),
-        };
-        if let Some(path) = path {
-            this.load(path, window, cx);
-        }
-        this
-    }
-
-    fn load(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        match read_file(&path, None) {
-            Ok(loaded) => {
-                let extension = path
-                    .extension()
-                    .and_then(|e| e.to_str())
-                    .unwrap_or("text")
-                    .to_owned();
-                let text = loaded.text;
-                self.editor = cx.new(|cx| {
-                    EditorState::new(window, cx)
-                        .line_number(true)
-                        .language(extension)
-                        .default_value(text)
-                });
-                self.status = format!("{} · {}", path.display(), loaded.encoding).into();
-                self.file = Some(OnDisk {
-                    path,
-                    encoding: loaded.encoding,
-                    bom: loaded.bom,
-                    eol: loaded.eol,
-                    stamp: loaded.stamp,
-                });
-                window.set_window_title(&self.title());
-            }
-            Err(error) => self.status = format!("Öffnen fehlgeschlagen: {error}").into(),
-        }
-        cx.notify();
-    }
-
-    fn title(&self) -> String {
-        match &self.file {
-            Some(file) => format!(
-                "{} – UwUNotes",
-                file.path.file_name().map_or_else(Default::default, |n| n.to_string_lossy())
-            ),
-            None => "UwUNotes".to_owned(),
-        }
-    }
-
-    fn open(&mut self, _: &Open, window: &mut Window, cx: &mut Context<Self>) {
-        let paths = cx.prompt_for_paths(PathPromptOptions {
-            files: true,
-            directories: false,
-            multiple: false,
-            prompt: None,
-        });
-        cx.spawn_in(window, async move |this, cx| {
-            if let Ok(Ok(Some(mut picked))) = paths.await {
-                if let Some(path) = picked.pop() {
-                    this.update_in(cx, |this, window, cx| this.load(path, window, cx)).ok();
-                }
-            }
-        })
-        .detach();
-    }
-
-    fn save(&mut self, _: &Save, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(file) = self.file.as_mut() else {
-            self.status = "Speichern unter… kommt im nächsten Schritt".into();
-            cx.notify();
-            return;
-        };
-        let text = self.editor.read(cx).value();
-        match write_file(&file.path, &text, &file.encoding, file.bom, file.eol, Some(file.stamp), false) {
-            Ok(stamp) => {
-                file.stamp = stamp;
-                self.status = format!("Gespeichert · {}", file.path.display()).into();
-            }
-            Err(error) => self.status = format!("Speichern fehlgeschlagen: {error}").into(),
-        }
-        cx.notify();
-    }
-
-    /// After the first frame with the file in it: report and quit.
-    fn report_once(&mut self, window: &mut Window) {
-        let Some((probe, main_ms)) = self.probe.take() else { return };
-        window.on_next_frame(move |_, cx| {
-            let memory = memory_stats::memory_stats().map_or(0, |m| m.physical_mem);
-            let line = serde_json::json!({ "main": main_ms, "painted": now_ms(), "memory": memory });
-            let _ = std::fs::write(probe, format!("{line}\n"));
-            cx.quit();
-        });
-    }
-}
-
-impl Render for Notes {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        self.report_once(window);
-        let theme = cx.theme();
-        let (background, foreground, muted, border) =
-            (theme.background, theme.foreground, theme.muted_foreground, theme.border);
-        v_flex()
-            .size_full()
-            .bg(background)
-            .text_color(foreground)
-            .on_action(cx.listener(Self::open))
-            .on_action(cx.listener(Self::save))
-            .child(self.menu_bar.clone())
-            .child(div().flex_1().min_h_0().child(Editor::new(&self.editor).h_full().bordered(false)))
-            .child(
-                h_flex()
-                    .px_2()
-                    .py_1()
-                    .text_xs()
-                    .text_color(muted)
-                    .border_t_1()
-                    .border_color(border)
-                    .child(self.status.clone()),
-            )
-    }
-}
-
-fn menus() -> Vec<Menu> {
-    vec![
-        Menu {
-            name: "Datei".into(),
-            items: vec![
-                MenuItem::action("Öffnen…", Open),
-                MenuItem::action("Speichern", Save),
-                MenuItem::separator(),
-                MenuItem::action("Beenden", Quit),
-            ],
-            disabled: false,
-        },
-        Menu { name: "Bearbeiten".into(), items: vec![], disabled: false },
-        Menu { name: "Suchen".into(), items: vec![], disabled: false },
-        Menu { name: "Plugins".into(), items: vec![], disabled: false },
-    ]
-}
-
 fn main() {
     let main_ms = now_ms();
-    let path = std::env::args_os().skip(1).find(|a| !a.to_string_lossy().starts_with('-')).map(PathBuf::from);
+    let probe = std::env::var_os("UWUNOTES_STARTUP_PROBE").map(|p| (PathBuf::from(p), main_ms));
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let paths = uwunotes_opened::paths_from_args(std::env::args_os(), &cwd);
 
-    gpui_kit::application().with_assets(uwu_gpui::Assets).run(move |cx| {
+    // The probe measures a cold start with one file: no session, no settings,
+    // no handing over to a window that happens to be open.
+    let directory = if probe.is_some() { None } else { session::data_directory() };
+    let (sender, inbox) = async_channel::unbounded();
+    if let Some(directory) = &directory {
+        if instance::claim(directory, &paths, sender.clone()) {
+            return;
+        }
+    }
+
+    let store = directory.as_ref().map(|d| SessionStore::new(d.join("session")));
+    // The Tauri version's tabs come along once, on the first native start.
+    let restored = store.as_ref().and_then(|store| {
+        session::restore(store).or_else(|| {
+            let tauri = session::tauri_directory()?;
+            session::restore(&SessionStore::new(tauri)).map(|mut r| {
+                r.complete = false; // its drafts are not ours to prune
+                r
+            })
+        })
+    });
+    let settings = AppSettings::load(directory.as_deref());
+
+    let app = gpui_kit::application().with_assets(uwu_gpui::Assets);
+    // macOS: "Open with", a double-click in Finder, a file dropped on the Dock.
+    app.on_open_urls(move |urls| {
+        let paths = uwunotes_opened::paths_from_args(std::iter::once(String::new()).chain(urls), &cwd);
+        sender.send_blocking(paths).ok();
+    });
+    probe_mark("loaded");
+    app.run(move |cx| {
+        probe_mark("app");
         gpui_kit::init(cx);
+        // UwUSuite theme, fonts and the kit's widgets in UwU colours.
         uwu_gpui::init(cx);
-        // `secondary-` needs the OS passed in, which `KeyBinding::new` does not do.
-        #[cfg(target_os = "macos")]
-        let keys = ["cmd-o", "cmd-s", "cmd-q"];
-        #[cfg(not(target_os = "macos"))]
-        let keys = ["ctrl-o", "ctrl-s", "ctrl-q"];
-        cx.bind_keys([
-            KeyBinding::new(keys[0], Open, None),
-            KeyBinding::new(keys[1], Save, None),
-            KeyBinding::new(keys[2], Quit, None),
-        ]);
+        probe_mark("uwu");
+        uwu_gpui::nyu::set_mode(settings.value.nyu.to_uwu(), cx);
+        // The painted poses are private: a `nyu/` folder beside the executable
+        // wins (to try new ones), else those a release build embedded
+        // (build.rs, UWUNOTES_NYU_DIR); with neither there is simply no Nyu.
+        let beside = std::env::current_exe().ok().and_then(|exe| Some(exe.parent()?.join("nyu")));
+        let poses = match beside.filter(|dir| dir.is_dir()) {
+            Some(dir) => Some(uwu_gpui::NyuPoses::dir(dir)),
+            None if nyu_files::EMBEDDED => Some(uwu_gpui::NyuPoses::embedded(nyu_files::file)),
+            None => None,
+        };
+        if let Some(poses) = poses {
+            uwu_gpui::nyu::set_poses(poses.app(uwu_gpui::NyuPose::Notiz), cx);
+        }
+        cx.set_global(settings);
+        menus::bind_keys(cx);
+        uwunotes_editor::view::init(cx);
         cx.on_action(|_: &Quit, cx| cx.quit());
-        cx.set_menus(menus());
+        cx.on_action(|_: &ToggleSoftWrap, cx| AppSettings::update(cx, |s| s.soft_wrap = !s.soft_wrap));
+        cx.on_action(|_: &ToggleLineNumbers, cx| AppSettings::update(cx, |s| s.line_numbers = !s.line_numbers));
+        cx.on_action(|action: &SetAppearance, cx| AppSettings::update(cx, |s| s.appearance = action.0));
+        cx.on_action(|action: &SetNyu, cx| AppSettings::update(cx, |s| s.nyu = action.0));
 
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, size(px(1000.), px(700.)), cx)),
             ..Default::default()
         };
         gpui_kit::open_window(options, cx, move |window, cx| {
-            window.set_window_title("UwUNotes");
-            uwu_gpui::follow_system_appearance(window, cx);
-            cx.new(|cx| Notes::new(path, main_ms, window, cx))
+            probe_mark("window");
+            let notes = cx.new(|cx| Notes::new(store, restored, paths, inbox, probe, window, cx));
+            // Closing the window ends the app: there is nothing to ask, every
+            // tab is already safe, and nothing should stay in the background.
+            probe_mark("built");
+            window.on_window_should_close(cx, |_, cx| {
+                cx.quit();
+                true
+            });
+            notes
         })
         .detach_and_log_err(cx);
     });
