@@ -16,28 +16,28 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # and installs them. Without it there is no updater plugin, no feed, no setup
 # download and no code that could start one.
 default = ["self-update"]
-self-update = ["dep:base64", "dep:minisign-verify", "dep:tauri-plugin-updater", "dep:tempfile"]
+self-update = ["dep:tauri-plugin-updater", "dep:uwunotes-update"]
 # The Mac App Store build: `--no-default-features --features mas`. The store
 # updates the app, the sandbox decides what it may open, and the folders and
 # files of the last session come back through security-scoped bookmarks
 # (`sandbox_access.rs`). See docs/app-store.md.
-mas = ["dep:objc2-foundation"]
+mas = ["dep:objc2-foundation", "uwunotes-git/mas"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
 uwunotes-fs.workspace = true
+uwunotes-git.workspace = true
 uwunotes-history.workspace = true
+uwunotes-opened.workspace = true
+uwunotes-search.workspace = true
 uwunotes-run.workspace = true
 uwunotes-session.workspace = true
+# What an update is for this copy and how it is installed; the plugin below
+# only asks the feed and downloads.
+uwunotes-update = { workspace = true, optional = true }
 
-# The downloaded setup is checked against the release key once more, on the
-# bytes on disk, just before it is started — so that check has to exist here
-# too and not only inside the updater plugin. Both are what the plugin itself
-# uses, so this adds no third-party code that was not already compiled in.
-base64 = { version = "0.22", optional = true }
-minisign-verify = { version = "0.2", optional = true }
 serde.workspace = true
 serde_json.workspace = true
 # The installed font families, for the editor's font picker. Pure Rust: it
@@ -51,9 +51,6 @@ tauri-plugin-opener = "2"
 # hands the bytes to the installer. That check is the reason this is a
 # dependency rather than a `reqwest` call and a `Command::spawn`.
 tauri-plugin-updater = { version = "2", optional = true }
-# A folder only this user can open, for a checked .deb or .rpm on its way to
-# the package manager. The updater plugin uses the same crate.
-tempfile = { workspace = true, optional = true }
 tracing.workspace = true
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # Deleting a file from the tree goes to the recycle bin, never a hard delete.

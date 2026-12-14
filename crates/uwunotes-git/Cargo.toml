@@ -1,0 +1,16 @@
+[package]
+name = "uwunotes-git"
+description = "Git's view of a folder: the status letters and the changed-line bars"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+tracing.workspace = true
+
+[features]
+# The Mac App Store build runs no programs of its own choosing: no git at all.
+mas = []
