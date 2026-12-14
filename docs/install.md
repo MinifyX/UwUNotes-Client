@@ -16,12 +16,13 @@ From 0.2.0 on, an installed UwUNotes says so when there is a newer version.
 - **Windows 10 or 11, 64-bit**, x64 or ARM64. x64 is the platform I develop on
   and the one I test most; the ARM64 setup is built by every release and tried
   far less.
-  **Microsoft Edge WebView2** comes with it: Windows 11 always has it, Windows
-  10 usually. If it is missing, the setup offers to fetch it.
+  The setup window needs **Microsoft Edge WebView2**: Windows 11 always has it,
+  Windows 10 usually. If it is missing, the setup offers to fetch it. The editor
+  itself draws on its own and does not need it.
 - **macOS**, on Apple Silicon or Intel — see [macOS](#macos). Built by every
   release, tried far less than Windows.
-- **Linux, x86_64 or arm64**, with **WebKitGTK 4.1** — see [Linux](#linux).
-  Built by every release, tried far less than Windows.
+- **Linux, x86_64 or arm64**, with Vulkan graphics (Mesa does it) — see
+  [Linux](#linux). Built by every release, tried far less than Windows.
 
 On Windows and macOS it is UwUNotes' own setup, the same window with Nyu in it.
 On Linux it is a package for your distribution or a portable folder, and the
@@ -43,15 +44,14 @@ system:
 | Windows on ARM                  | `UwUNotes-windows-arm64-setup.exe`                         |
 | macOS (Intel and Apple Silicon) | `UwUNotes-macos-universal.dmg`                             |
 | Ubuntu, Debian, Mint            | `UwUNotes-linux-x64.deb` (ARM: `UwUNotes-linux-arm64.deb`) |
-| Fedora, openSUSE                | `UwUNotes-linux-x64.rpm` (ARM: `UwUNotes-linux-arm64.rpm`) |
 | Arch, CachyOS, Manjaro          | UwUNotes' own pacman repository — see [Linux](#linux)      |
-| Any Linux, nothing installed    | `UwUNotes-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)    |
+| Fedora, openSUSE, any Linux     | `UwUNotes-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)    |
 
 The names carry no version, so
 `https://github.com/MinifyX/UwUNotes-Client/releases/latest/download/<file>` is
 always the newest one; the version is in the release's title. The Windows setups
-are also what an installed copy fetches when it updates itself, and so are the
-`.deb` and the `.rpm`.
+are also what an installed copy fetches when it updates itself, and so is the
+`.deb`.
 
 `UwUNotes-update-linux-x64.tar.gz` is not for you: it is what copies installed
 by the Linux setup of 0.4.x update from (see [Linux](#linux)).
@@ -177,20 +177,21 @@ ways, pick one:
 
 **A package for your distribution** — the usual choice. It installs system-wide
 to `/usr` (`/usr/bin/uwunotes`, an entry in the applications menu) and brings
-WebKitGTK 4.1, the browser engine the editor draws in, as a dependency:
+the Vulkan loader and xkbcommon as dependencies:
 
 ```bash
 sudo apt install ./UwUNotes-linux-x64.deb      # Debian, Ubuntu, Mint
-sudo dnf install ./UwUNotes-linux-x64.rpm      # Fedora
-sudo zypper install ./UwUNotes-linux-x64.rpm   # openSUSE
 ```
 
-(`-arm64` instead of `-x64` on an ARM machine.) The `.deb` and the `.rpm`
-**update themselves**: **Install and restart** downloads the new package, checks
-its signature, and hands it to `dpkg` or `rpm` through `pkexec`, which asks for
-your password; then UwUNotes restarts. Removing it is your package manager's
-job too: `sudo apt remove uwunotes`, `sudo dnf remove uwunotes`,
-`sudo pacman -R uwunotes-bin`.
+(`-arm64` instead of `-x64` on an ARM machine.) The `.deb` **updates itself**:
+**Install and restart** downloads the new package, checks its signature, and
+hands it to `dpkg` through `pkexec`, which asks for your password; then UwUNotes
+restarts. Removing it is your package manager's job too:
+`sudo apt remove uwunotes`, `sudo pacman -R uwunotes-bin`.
+
+**Fedora and openSUSE** get no `.rpm` any more since the native editor (1.0):
+take the portable folder below. A copy installed from an older `.rpm` is removed
+with `sudo dnf remove uwunotes` or `sudo zypper remove uwunotes`.
 
 **On Arch and everything built on it** (CachyOS, EndeavourOS, Manjaro) UwUNotes
 comes from its own pacman repository, because the AUR takes no new accounts at
@@ -216,9 +217,9 @@ tar -xzf UwUNotes-linux-x64-portable.tar.gz
 ./UwUNotes/uwunotes
 ```
 
-It brings its own libraries except WebKitGTK and the graphics stack, which your
-system has to have (`libwebkit2gtk-4.1-0`, `webkit2gtk4.1` or `webkit2gtk-4.1`,
-depending on the distribution). It does not update itself: it tells you about a
+It brings its own libraries except the graphics stack, which your system has
+to have: a Vulkan driver (Mesa on most machines) and `libxkbcommon-x11`. It does
+not update itself: it tells you about a
 new version, and then you unpack the new archive over it.
 
 **The per-user setup of 0.4.x.** 0.4.0 and 0.4.1 came as a setup in a tar.gz
@@ -226,7 +227,7 @@ that installed into your home folder. That setup is no longer offered as a
 download; copies it installed keep telling you about new versions and are
 updated from `UwUNotes-update-linux-x64.tar.gz` on the release page — unpack it
 and run the one file inside, exactly as before. Or move to the package: remove
-the old copy (below) and install the `.deb` or `.rpm`; session, settings and
+the old copy (below) and install the `.deb`; session, settings and
 drafts stay where they are. For the record, what that setup does — the same
 window and the same question as everywhere, the folder shown, not asked:
 
@@ -267,26 +268,29 @@ release froze.
 
 You need:
 
-- **Node.js 22 or newer** and **pnpm 11** (`corepack enable`)
 - **Rust stable**, via [rustup](https://rustup.rs)
-- The platform prerequisites for Tauri —
-  [tauri.app/start/prerequisites](https://tauri.app/start/prerequisites/). On
-  Windows that is the Visual Studio C++ Build Tools and WebView2.
+- On Windows the Visual Studio C++ Build Tools, on a Mac Xcode's command line
+  tools, on Linux the `-dev` packages GPUI builds against
+  (`libxkbcommon-x11-dev libwayland-dev libfontconfig-dev libx11-xcb-dev
+  libxcb1-dev` on Debian and Ubuntu)
+- For the setup only: **Node.js 22 or newer**, **pnpm 11** (`corepack enable`)
+  and the [Tauri prerequisites](https://tauri.app/start/prerequisites/), because
+  the setup window is still a Tauri app
 
 ```bash
 git clone https://github.com/MinifyX/UwUNotes-Client
 cd UwUNotes-Client
-pnpm install
-pnpm tauri dev
+cargo run --release -p uwunotes-native
 ```
 
-`pnpm tauri dev` starts the app with the UI reloading as you edit it. The first
-run compiles the Rust side and takes a while; every run after that does not.
+The first run compiles a few hundred crates and takes a while; every run after
+that does not.
 
 For something you can keep:
 
 ```bash
-pnpm build:setup
+pnpm install
+pnpm build:setup --native
 ```
 
 That builds the editor, packs it into the setup, and leaves the setup for the
@@ -294,19 +298,13 @@ system you are on in `target/release` in the repository root:
 `UwUNotes-Setup-<version>.exe` (`…-windows-arm64.exe` on ARM),
 `…-macos-universal.dmg` (with both Rust targets installed:
 `rustup target add aarch64-apple-darwin x86_64-apple-darwin`), or
-`…-linux-x86_64.tar.gz`. The Linux packages and the portable folder come from
-`node scripts/build-linux-packages.mjs`, into the same folder.
-On Linux, install the `-dev` packages Tauri's prerequisites list first. Without the
+`…-linux-x86_64.tar.gz`. The `.deb` and the portable folder come from
+`node scripts/build-native.mjs --linux`, into the same folder. Without the
 project's signing key in the environment it says so and writes no `.sig`, which
 changes nothing about installing it — that signature is only what an _installed_
 copy checks before it updates itself. Windows greets your own build exactly as
 described above, which is a decent way to see that warning once in a context
 where you know precisely where the file came from.
-
-A bare `pnpm tauri build` is a different thing: Tauri's own bundles of the
-editor, and it stops without the signing key, because the config has updater
-artifacts switched on. `scripts/build-linux-packages.mjs` turns them off for the
-one build that makes the `.deb` and the `.rpm`.
 
 ## Updates
 
@@ -329,9 +327,9 @@ and in the pacman package the strip says the same but has no **Install and
 restart**: what those download is a disk image or an archive, not a program the
 editor can run, or something pacman looks after. The new version is a download
 from the releases page, as described under [macOS](#macos) and [Linux](#linux).
-The `.deb` and the `.rpm` do install it: the package goes to `dpkg` or `rpm`
-through `pkexec`, and the editor restarts into the new version — but only when
-`dpkg` or `rpm` really lists the editor as theirs.
+The `.deb` does install it: the package goes to `dpkg` through `pkexec`, and
+the editor restarts into the new version — but only when `dpkg` really lists
+the editor as its own.
 
 On Windows, **Install and restart** downloads the setup, checks it, and hands over: the
 editor writes the session and every unsaved buffer to disk, starts the setup
@@ -384,22 +382,19 @@ the session, the settings and the macros stay where they are either way.
 
 | What                                        | Where                                                                     |
 | ------------------------------------------- | ------------------------------------------------------------------------- |
-| Open tabs, splits, carets, the recent lists | `%APPDATA%\app.uwunotes.desktop\session.json`                             |
-| Unsaved text, one file per buffer           | `%APPDATA%\app.uwunotes.desktop\drafts\`                                  |
-| Settings, your own themes, saved macros     | The webview's local storage, under `%LOCALAPPDATA%\app.uwunotes.desktop\` |
+| Open tabs and unsaved text, one draft per buffer | `%APPDATA%\app.uwunotes.native\session\` |
+| Settings                                         | `%APPDATA%\app.uwunotes.native\settings.json` |
 
-On a Mac the same folder is `~/Library/Application Support/app.uwunotes.desktop`
-(the settings under `~/Library/WebKit/app.uwunotes.desktop`); on Linux it is
-`~/.local/share/app.uwunotes.desktop`.
+On a Mac the same folder is `~/Library/Application Support/app.uwunotes.native`,
+on Linux `~/.local/share/app.uwunotes.native`. The first start of 1.0 takes the
+open tabs and drafts over from the folder versions up to 0.9 used
+(`app.uwunotes.desktop` in the same place) and leaves that folder as it was.
+Settings start fresh.
 
 The drafts folder is why closing the app with unsaved text costs nothing: it is
 written while you type and read back at the next start. It is also plain text
 sitting in your profile, so treat it the way you would treat the files it is a
 copy of.
-
-Setting `UWUNOTES_DIR` to a folder puts the session and the drafts there
-instead. That is how you try something out without touching the session you
-actually work in, and it is the closest thing to a portable install so far.
 
 Your files themselves are yours, wherever you keep them. UwUNotes reads and
 writes them and that is the whole list — no cloud, no account, no telemetry. The
@@ -426,7 +421,8 @@ nothing else is in it.
 
 ## If something goes wrong
 
-- **WebView2 could not be installed**: get the Evergreen WebView2 Runtime from
+- **WebView2 could not be installed** (the setup window needs it): get the
+  Evergreen WebView2 Runtime from
   [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/) and run
   the setup again.
 - **"UwUNotes is still open", and it is not**: look in the Task Manager for
@@ -434,14 +430,13 @@ nothing else is in it.
   or 0.2.0. Nothing has been changed at that point — the setup checks before it
   writes anything.
 - **The build fails on the Rust side**: almost always a missing prerequisite.
-  Walk the Tauri list above again, then `cargo clean` and retry.
-- **Everything comes back empty after an update**: check whether `UWUNOTES_DIR`
-  is set in that shell. It moves the session, and a session that is not there
-  looks exactly like a session that was lost.
+  Walk the list above again, then `cargo clean` and retry.
+- **The window stays black or does not open on Linux**: the editor draws with
+  Vulkan. `vulkaninfo --summary` shows whether a driver is there; install Mesa's
+  Vulkan driver for your graphics (`mesa-vulkan-drivers` on Debian and Ubuntu).
 - **Nothing ever tells me about a new version**: the About box says which one
   you are on, and 0.1.0 has no updater at all. From 0.2.0 on a check that gets
-  no answer stays quiet on purpose; start the editor with `UWUNOTES_LOG=warn`
-  and it says why.
+  no answer stays quiet on purpose.
 - Something else? [Open an issue](https://github.com/MinifyX/UwUNotes-Client/issues)
   — no promises on how fast, see the README.
 
@@ -463,11 +458,12 @@ Ab 0.2.0 meldet sich ein installiertes UwUNotes, wenn es etwas Neueres gibt.
 - **Windows 10 oder 11, 64 Bit**, x64 oder ARM64. x64 ist die Plattform, auf
   der ich entwickle und am meisten teste; das ARM64-Setup baut jedes Release,
   ausprobiert ist es weit weniger.
-  **Microsoft Edge WebView2** gehört dazu: Windows 11 hat es immer, Windows 10
-  meistens. Fehlt es, bietet das Setup an, es zu holen.
+  Das Setup-Fenster braucht **Microsoft Edge WebView2**: Windows 11 hat es
+  immer, Windows 10 meistens. Fehlt es, bietet das Setup an, es zu holen. Der
+  Editor selbst zeichnet allein und braucht es nicht.
 - **macOS**, mit Apple Silicon oder Intel — siehe [macOS](#macos-1). Jedes
   Release baut es, ausprobiert ist es weit weniger als Windows.
-- **Linux, x86_64 oder arm64**, mit **WebKitGTK 4.1** — siehe
+- **Linux, x86_64 oder arm64**, mit Vulkan-Grafik (Mesa kann das) — siehe
   [Linux](#linux-1). Jedes Release baut es, ausprobiert ist es weit weniger als
   Windows.
 
@@ -491,15 +487,14 @@ herunter:
 | Windows auf ARM                 | `UwUNotes-windows-arm64-setup.exe`                         |
 | macOS (Intel und Apple Silicon) | `UwUNotes-macos-universal.dmg`                             |
 | Ubuntu, Debian, Mint            | `UwUNotes-linux-x64.deb` (ARM: `UwUNotes-linux-arm64.deb`) |
-| Fedora, openSUSE                | `UwUNotes-linux-x64.rpm` (ARM: `UwUNotes-linux-arm64.rpm`) |
 | Arch, CachyOS, Manjaro          | UwUNotes' eigenes pacman-Repo — siehe [Linux](#linux-1)    |
-| Jedes Linux, ohne Installation  | `UwUNotes-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)    |
+| Fedora, openSUSE, jedes Linux   | `UwUNotes-linux-x64-portable.tar.gz` (ARM: `…-arm64-…`)    |
 
 Die Namen tragen keine Version, also ist
 `https://github.com/MinifyX/UwUNotes-Client/releases/latest/download/<Datei>`
 immer die neueste; die Version steht im Titel des Releases. Die Windows-Setups
 sind außerdem das, was eine installierte Kopie selbst holt, wenn sie sich
-aktualisiert, und ebenso das `.deb` und das `.rpm`.
+aktualisiert, und ebenso das `.deb`.
 
 `UwUNotes-update-linux-x64.tar.gz` ist nicht für dich: Daraus aktualisieren sich
 Kopien, die das Linux-Setup von 0.4.x installiert hat (siehe [Linux](#linux-1)).
@@ -634,21 +629,21 @@ Wege, such dir einen aus:
 
 **Ein Paket für deine Distribution** — der übliche Weg. Es installiert
 systemweit nach `/usr` (`/usr/bin/uwunotes`, ein Eintrag im Anwendungsmenü) und
-bringt WebKitGTK 4.1, die Browser-Engine, in der der Editor zeichnet, als
-Abhängigkeit mit:
+bringt den Vulkan-Loader und xkbcommon als Abhängigkeiten mit:
 
 ```bash
 sudo apt install ./UwUNotes-linux-x64.deb      # Debian, Ubuntu, Mint
-sudo dnf install ./UwUNotes-linux-x64.rpm      # Fedora
-sudo zypper install ./UwUNotes-linux-x64.rpm   # openSUSE
 ```
 
-(`-arm64` statt `-x64` auf einem ARM-Rechner.) Das `.deb` und das `.rpm`
-**aktualisieren sich selbst**: **Installieren und neu starten** lädt das neue
-Paket, prüft seine Signatur und gibt es über `pkexec` an `dpkg` oder `rpm`, das
-nach deinem Passwort fragt; danach startet UwUNotes neu. Entfernen ist ebenfalls
-Sache des Paketmanagers: `sudo apt remove uwunotes`, `sudo dnf remove uwunotes`,
-`sudo pacman -R uwunotes-bin`.
+(`-arm64` statt `-x64` auf einem ARM-Rechner.) Das `.deb` **aktualisiert sich
+selbst**: **Installieren und neu starten** lädt das neue Paket, prüft seine
+Signatur und gibt es über `pkexec` an `dpkg`, das nach deinem Passwort fragt;
+danach startet UwUNotes neu. Entfernen ist ebenfalls Sache des Paketmanagers:
+`sudo apt remove uwunotes`, `sudo pacman -R uwunotes-bin`.
+
+**Fedora und openSUSE** bekommen seit dem nativen Editor (1.0) kein `.rpm` mehr:
+Nimm den portablen Ordner unten. Eine Kopie aus einem älteren `.rpm` entfernst du
+mit `sudo dnf remove uwunotes` oder `sudo zypper remove uwunotes`.
 
 **Unter Arch und allem, was darauf aufbaut** (CachyOS, EndeavourOS, Manjaro)
 kommt UwUNotes aus einem eigenen pacman-Repository, weil das AUR gerade keine
@@ -675,9 +670,9 @@ tar -xzf UwUNotes-linux-x64-portable.tar.gz
 ./UwUNotes/uwunotes
 ```
 
-Er bringt seine Bibliotheken mit, außer WebKitGTK und dem Grafik-Unterbau, die
-dein System haben muss (`libwebkit2gtk-4.1-0`, `webkit2gtk4.1` oder
-`webkit2gtk-4.1`, je nach Distribution). Er aktualisiert sich nicht selbst: Er
+Er bringt seine Bibliotheken mit, außer dem Grafik-Unterbau, den dein System
+haben muss: einen Vulkan-Treiber (auf den meisten Rechnern Mesa) und
+`libxkbcommon-x11`. Er aktualisiert sich nicht selbst: Er
 meldet eine neue Version, und dann entpackst du das neue Archiv darüber.
 
 **Das Setup von 0.4.x.** 0.4.0 und 0.4.1 kamen als Setup in einem tar.gz, das in
@@ -685,8 +680,7 @@ deinen Home-Ordner installiert hat. Als Download gibt es dieses Setup nicht mehr
 Kopien, die es installiert hat, melden neue Versionen weiter und werden aus
 `UwUNotes-update-linux-x64.tar.gz` auf der Release-Seite aktualisiert —
 entpacken und die eine Datei darin starten, genau wie bisher. Oder zum Paket
-wechseln: die alte Kopie entfernen (unten) und das `.deb` oder `.rpm`
-installieren; Sitzung, Einstellungen und Entwürfe bleiben, wo sie sind. Zur
+wechseln: die alte Kopie entfernen (unten) und das `.deb` installieren; Sitzung, Einstellungen und Entwürfe bleiben, wo sie sind. Zur
 Vollständigkeit, was dieses Setup tut — dasselbe Fenster und dieselbe Frage wie
 überall, der Ordner wird angezeigt, nicht gefragt:
 
@@ -728,45 +722,42 @@ Release eingefroren hat.
 
 Du brauchst:
 
-- **Node.js 22 oder neuer** und **pnpm 11** (`corepack enable`)
 - **Rust stable**, über [rustup](https://rustup.rs)
-- Die Plattform-Voraussetzungen für Tauri —
-  [tauri.app/start/prerequisites](https://tauri.app/start/prerequisites/). Unter
-  Windows sind das die Visual Studio C++ Build Tools und WebView2.
+- Unter Windows die Visual Studio C++ Build Tools, auf dem Mac die
+  Kommandozeilenwerkzeuge von Xcode, unter Linux die `-dev`-Pakete, gegen die
+  GPUI baut (`libxkbcommon-x11-dev libwayland-dev libfontconfig-dev
+  libx11-xcb-dev libxcb1-dev` unter Debian und Ubuntu)
+- Nur fürs Setup: **Node.js 22 oder neuer**, **pnpm 11** (`corepack enable`)
+  und die [Tauri-Voraussetzungen](https://tauri.app/start/prerequisites/), weil
+  das Setup-Fenster noch eine Tauri-App ist
 
 ```bash
 git clone https://github.com/MinifyX/UwUNotes-Client
 cd UwUNotes-Client
-pnpm install
-pnpm tauri dev
+cargo run --release -p uwunotes-native
 ```
 
-`pnpm tauri dev` startet die App, und die Oberfläche lädt beim Bearbeiten neu.
-Der erste Lauf kompiliert die Rust-Seite und dauert; jeder weitere nicht mehr.
+Der erste Lauf kompiliert ein paar hundert Crates und dauert; jeder weitere
+nicht mehr.
 
 Für etwas zum Behalten:
 
 ```bash
-pnpm build:setup
+pnpm install
+pnpm build:setup --native
 ```
 
 Das baut den Editor, packt ihn ins Setup und legt das Setup für dein System nach
 `target/release` im Wurzelverzeichnis: `UwUNotes-Setup-<version>.exe`
 (`…-windows-arm64.exe` auf ARM), `…-macos-universal.dmg` (mit beiden
 Rust-Targets: `rustup target add aarch64-apple-darwin x86_64-apple-darwin`) oder
-`…-linux-x86_64.tar.gz`. Die Linux-Pakete und den portablen Ordner baut
-`node scripts/build-linux-packages.mjs`, in denselben Ordner.
-Unter Linux vorher die `-dev`-Pakete aus Tauris Voraussetzungen installieren. Ohne den
+`…-linux-x86_64.tar.gz`. Das `.deb` und den portablen Ordner baut
+`node scripts/build-native.mjs --linux`, in denselben Ordner. Ohne den
 Signaturschlüssel des Projekts in der Umgebung sagt es das und schreibt keine
 `.sig` — am Installieren ändert das nichts, denn diese Signatur prüft nur eine
 _installierte_ Kopie, bevor sie sich selbst aktualisiert. Windows begrüßt deinen
 eigenen Build genau wie oben beschrieben, was eine ganz gute Gelegenheit ist,
 diese Warnung einmal zu sehen, wenn man ganz genau weiß, woher die Datei kommt.
-
-Ein schlichtes `pnpm tauri build` ist etwas anderes: Tauris eigene Pakete des
-Editors. Es bricht ohne den Signaturschlüssel ab, weil in der Konfiguration die
-Updater-Artefakte eingeschaltet sind. `scripts/build-linux-packages.mjs`
-schaltet sie für den einen Build aus, der das `.deb` und das `.rpm` macht.
 
 ## Updates
 
@@ -789,10 +780,10 @@ im pacman-Paket sagt der Streifen dasselbe, hat aber kein **Installieren und neu
 starten**: Was diese herunterladen, ist ein Image oder ein Archiv, kein
 Programm, das der Editor starten kann, oder etwas, um das sich pacman kümmert.
 Die neue Version ist dort ein Download von der Releases-Seite, wie unter
-[macOS](#macos-1) und [Linux](#linux-1) beschrieben. Das `.deb` und das `.rpm`
-installieren sie dagegen: Das Paket geht über `pkexec` an `dpkg` oder `rpm`, und
-der Editor startet in der neuen Version neu — aber nur, wenn `dpkg` oder `rpm`
-den Editor wirklich als ihren führen.
+[macOS](#macos-1) und [Linux](#linux-1) beschrieben. Das `.deb` installiert
+sie dagegen: Das Paket geht über `pkexec` an `dpkg`, und der Editor startet in
+der neuen Version neu — aber nur, wenn `dpkg` den Editor wirklich als seinen
+führt.
 
 Unter Windows lädt **Installieren und neu starten** das Setup herunter, prüft es und übergibt:
 Der Editor schreibt Sitzung und jeden ungespeicherten Puffer auf die Platte,
@@ -846,22 +837,19 @@ Sitzung, Einstellungen und Makros bleiben in beiden Fällen, wo sie sind.
 
 | Was                                               | Wo                                                                          |
 | ------------------------------------------------- | --------------------------------------------------------------------------- |
-| Offene Tabs, Splits, Cursor, die letzten Dateien  | `%APPDATA%\app.uwunotes.desktop\session.json`                               |
-| Ungespeicherter Text, eine Datei pro Puffer       | `%APPDATA%\app.uwunotes.desktop\drafts\`                                    |
-| Einstellungen, eigene Themes, gespeicherte Makros | Der Local Storage der Webview, unter `%LOCALAPPDATA%\app.uwunotes.desktop\` |
+| Offene Tabs und ungespeicherter Text, ein Entwurf pro Puffer | `%APPDATA%\app.uwunotes.native\session\` |
+| Einstellungen                                                | `%APPDATA%\app.uwunotes.native\settings.json` |
 
-Auf dem Mac ist derselbe Ordner `~/Library/Application Support/app.uwunotes.desktop`
-(die Einstellungen unter `~/Library/WebKit/app.uwunotes.desktop`), unter Linux
-`~/.local/share/app.uwunotes.desktop`.
+Auf dem Mac ist derselbe Ordner `~/Library/Application Support/app.uwunotes.native`,
+unter Linux `~/.local/share/app.uwunotes.native`. Der erste Start von 1.0 übernimmt
+offene Tabs und Entwürfe aus dem Ordner, den die Versionen bis 0.9 benutzt haben
+(`app.uwunotes.desktop` am selben Ort), und lässt diesen Ordner, wie er ist.
+Die Einstellungen beginnen neu.
 
 Der `drafts`-Ordner ist der Grund, warum das Schließen mit ungespeichertem Text
 nichts kostet: Er wird beim Tippen geschrieben und beim nächsten Start wieder
 gelesen. Er ist aber auch einfacher Text in deinem Profil — behandle ihn so, wie
 du die Dateien behandelst, von denen er eine Kopie ist.
-
-Setzt du `UWUNOTES_DIR` auf einen Ordner, landen Sitzung und Drafts dort. So
-probierst du etwas aus, ohne die Sitzung anzufassen, in der du wirklich
-arbeitest, und näher an einer portablen Installation ist es bisher nicht.
 
 Deine Dateien selbst gehören dir, wo immer du sie hast. UwUNotes liest und
 schreibt sie, und das ist die ganze Liste — keine Cloud, kein Konto, keine
@@ -890,7 +878,7 @@ entfernt, wenn sonst nichts mehr darin liegt.
 
 ## Wenn etwas nicht klappt
 
-- **WebView2 ließ sich nicht installieren**: Hol die Evergreen WebView2 Runtime
+- **WebView2 ließ sich nicht installieren** (das Setup-Fenster braucht es): Hol die Evergreen WebView2 Runtime
   von [Microsoft](https://developer.microsoft.com/microsoft-edge/webview2/) und
   starte das Setup noch einmal.
 - **„UwUNotes ist noch offen“, ist es aber nicht**: Schau im Task-Manager nach
@@ -898,14 +886,14 @@ entfernt, wenn sonst nichts mehr darin liegt.
   einmal 0.1.0 oder 0.2.0 lag. Geändert ist zu diesem Zeitpunkt nichts — das
   Setup prüft, bevor es irgendetwas schreibt.
 - **Der Build scheitert auf der Rust-Seite**: fast immer eine fehlende
-  Voraussetzung. Geh die Tauri-Liste oben noch einmal durch, dann `cargo clean`
-  und neu versuchen.
-- **Nach einem Update ist alles leer**: Schau nach, ob in dieser Shell
-  `UWUNOTES_DIR` gesetzt ist. Es verschiebt die Sitzung, und eine Sitzung, die
-  woanders liegt, sieht genauso aus wie eine verlorene.
+  Voraussetzung. Geh die Liste oben noch einmal durch, dann `cargo clean` und
+  neu versuchen.
+- **Unter Linux bleibt das Fenster schwarz oder geht nicht auf**: Der Editor
+  zeichnet mit Vulkan. `vulkaninfo --summary` zeigt, ob ein Treiber da ist;
+  installiere Mesas Vulkan-Treiber für deine Grafik (`mesa-vulkan-drivers`
+  unter Debian und Ubuntu).
 - **Mir sagt nie jemand, dass es etwas Neueres gibt**: Im Über-Fenster steht,
   welche Version du hast, und 0.1.0 hat überhaupt keinen Updater. Ab 0.2.0
-  bleibt eine Suche ohne Antwort absichtlich still; starte den Editor mit
-  `UWUNOTES_LOG=warn`, dann steht der Grund im Log.
+  bleibt eine Suche ohne Antwort absichtlich still.
 - Etwas anderes? [Issue aufmachen](https://github.com/MinifyX/UwUNotes-Client/issues)
   — ohne Versprechen, wie schnell, siehe README.
