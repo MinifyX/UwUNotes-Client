@@ -82,7 +82,8 @@ export function releaseFiles(version) {
     },
     ...['x64', 'arm64'].flatMap((arch) => {
       const rust = arch === 'x64' ? 'x86_64' : 'aarch64';
-      return ['deb', 'rpm'].map((kind) => ({
+      // No .rpm since the native editor (1.0): Fedora/openSUSE take the portable folder.
+      return ['deb'].map((kind) => ({
         asset: `${APP}-linux-${arch}.${kind}`,
         built: `${APP}-${v}-linux-${rust}.${kind}`,
         // tauri-plugin-updater looks for `linux-<arch>-<deb|rpm>` first in a
@@ -148,11 +149,6 @@ export function downloadsSection(aurLive = false) {
       'Ubuntu / Debian',
       'Ubuntu / Debian',
       `${code(`${APP}-linux-x64.deb`)} · ARM: ${code(`${APP}-linux-arm64.deb`)}`,
-    ],
-    [
-      'Fedora / openSUSE',
-      'Fedora / openSUSE',
-      `${code(`${APP}-linux-x64.rpm`)} · ARM: ${code(`${APP}-linux-arm64.rpm`)}`,
     ],
     aurLive
       ? ['Arch Linux', 'Arch Linux', `AUR: ${code(`yay -S ${PACKAGE}-bin`)}`]
