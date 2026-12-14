@@ -41,10 +41,11 @@ pub use listing::{
     PathInfo,
 };
 pub use read::{
-    file_stamp, read_bytes, read_file, FileStamp, LoadedFile, MAX_FILE_BYTES, MAX_READ_BYTES,
+    decode_bytes, file_stamp, read_bytes, read_file, FileStamp, LoadedFile, MAX_FILE_BYTES,
+    MAX_READ_BYTES,
 };
 pub use search::{
     replace_in_files, search, ReplaceFailure, ReplaceRequest, ReplaceSummary, SearchMatch,
     SearchRequest, SearchSummary,
 };
-pub use write::{write_atomic, write_file};
+pub use write::{encode_text, write_atomic, write_file};
