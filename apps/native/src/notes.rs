@@ -15,7 +15,7 @@ use gpui_kit::component::input::{EditorState, InputEvent};
 use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::component::highlighter::HighlightTheme;
 use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _, GlobalState, Theme, TitleBar};
-use uwu_gpui::{nyu, Button, Nyu, NyuCheer, NyuPose, NyuEmpty, NyuScene, ButtonSize, Icon, StatusBar, UwuTheme, UwuThemeExt as _};
+use uwu_gpui::{nyu, Button, Nyu, NyuCheer, NyuPose, NyuEmpty, NyuScene, ButtonSize, Icon, UwuTheme, UwuThemeExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use uwunotes_editor::view::{EditorPane, LargeView};
@@ -855,7 +855,7 @@ impl Notes {
                 .h_full()
                 .border_r_1()
                 .border_color(c.hairline)
-                .text_size(px(13.))
+                .text_size(px(14.))
                 .font_weight(FontWeight::MEDIUM)
                 .cursor_pointer()
                 .map(|tab| {
@@ -891,7 +891,7 @@ impl Notes {
         });
         h_flex()
             .w_full()
-            .h(px(34.))
+            .h(px(38.))
             .flex_none()
             .pr(px(4.))
             .bg(c.surface)
@@ -940,10 +940,10 @@ impl Notes {
                     h_flex()
                         .gap(px(8.))
                         .items_center()
-                        .child(img(mark).size(px(20.)))
+                        .child(img(mark).size(px(22.)))
                         .child(
                             h_flex()
-                                .text_size(px(13.))
+                                .text_size(px(15.))
                                 .font_weight(FontWeight::BOLD)
                                 .child(div().text_color(c.pink).child("UwU"))
                                 .child(div().text_color(c.ink).child("Notes")),
@@ -966,7 +966,7 @@ impl Notes {
         let separator = || div().w(px(1.)).h(px(18.)).mx(px(6.)).bg(c.hairline);
         h_flex()
             .flex_none()
-            .h(px(36.))
+            .h(px(40.))
             .px(px(8.))
             .gap(px(2.))
             .items_center()
@@ -1062,10 +1062,10 @@ pub struct EditorZoom(pub u32);
 
 impl Global for EditorZoom {}
 
-/// Editor text at 100 %, as in the Tauri version.
-const EDITOR_FONT: f32 = 14.;
-/// The UI's rem: a step above the kit's 14 px, so menus and icons read like the Tauri version's.
-const UI_FONT: f32 = 15.;
+/// Editor text at 100 % (Mini found 14 too small on Windows).
+const EDITOR_FONT: f32 = 15.;
+/// The UI's rem: two steps above the kit's 14 px; Mini found the chrome too small.
+const UI_FONT: f32 = 16.;
 const ZOOM_STEPS: [u32; 14] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400];
 
 /// The next step up (`up`) or down from the current zoom, even off the grid.
@@ -1286,7 +1286,7 @@ impl Render for Notes {
             // The kit's menu bar is size_full at its root: without a fixed row
             // it takes the whole window.
             .children(title_bar)
-            .child(div().flex_none().h(px(28.)).px(px(6.)).bg(cx.uwu().colors.surface).child(self.menu_bar.clone()))
+            .child(div().flex_none().h(px(32.)).px(px(6.)).bg(cx.uwu().colors.surface).child(self.menu_bar.clone()))
             .child(toolbar)
             .child(self.render_tabs(cx))
             .children(find_bar)
@@ -1310,22 +1310,33 @@ impl Render for Notes {
             .children(remote)
             .children(panels)
             .child(
-                StatusBar::new()
-                    .start(
+                // The status bar as in the Tauri version, a little taller so Nyu fits inside it.
+                h_flex()
+                    .flex_none()
+                    .h(px(32.))
+                    .pl(px(6.))
+                    .pr(px(12.))
+                    .gap(px(16.))
+                    .items_center()
+                    .justify_between()
+                    .bg(cx.uwu().colors.surface)
+                    .border_t_1()
+                    .border_color(cx.uwu().colors.hairline)
+                    .text_size(px(13.))
+                    .text_color(muted)
+                    .child(
                         h_flex()
                             .gap(px(8.))
                             .items_center()
                             .min_w_0()
-                            // Nyu sits at the left end of the bar, as in the Tauri version:
-                            // in the bar, not over the text, only her ears poke above it.
-                            .child(div().flex_none().mt(px(-10.)).child(Nyu::pose(NyuPose::Froh).size(34.)))
-                            .child(div().text_color(muted).overflow_hidden().text_ellipsis().whitespace_nowrap().child(status)),
+                            .child(div().flex_none().child(Nyu::pose(NyuPose::Froh).size(28.)))
+                            .child(div().overflow_hidden().text_ellipsis().whitespace_nowrap().child(status)),
                     )
-                    .end(
+                    .child(
                         h_flex()
+                            .flex_none()
                             .gap(px(12.))
                             .items_center()
-                            .text_color(muted)
                             .when(self.saves > 0, |end| end.child(NyuCheer::new(("saved", self.saves))))
                             .children(status_end),
                     ),
