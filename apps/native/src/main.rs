@@ -132,9 +132,16 @@ fn main() {
         cx.on_action(|action: &SetAppearance, cx| AppSettings::update(cx, |s| s.appearance = action.0));
         cx.on_action(|action: &SetNyu, cx| AppSettings::update(cx, |s| s.nyu = action.0));
 
+        // Off the Mac the window draws its own title bar (notes.rs), as the
+        // Tauri version did; macOS keeps the system's.
+        let base = if cfg!(target_os = "macos") {
+            WindowOptions::default()
+        } else {
+            gpui_kit::component::TitleBar::window_options()
+        };
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::centered(None, size(px(1000.), px(700.)), cx)),
-            ..Default::default()
+            ..base
         };
         gpui_kit::open_window(options, cx, move |window, cx| {
             probe_mark("window");
