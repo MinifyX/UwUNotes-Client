@@ -74,6 +74,11 @@ pub struct SetAppearance(pub Appearance);
 #[action(namespace = uwunotes, no_json)]
 pub struct SetNyu(pub NyuMode);
 
+/// Ansicht › Oberflächengröße, in percent.
+#[derive(Clone, PartialEq, Debug, Action)]
+#[action(namespace = uwunotes, no_json)]
+pub struct SetUiScale(pub u32);
+
 pub fn bind_keys(cx: &mut App) {
     // `secondary-` needs the OS passed in, which `KeyBinding::new` does not do,
     // and the keystrokes must be `&'static str`: hence a macro, not format!.
@@ -204,6 +209,9 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
             MenuItem::action("Vergrößern", ZoomIn),
             MenuItem::action("Verkleinern", ZoomOut),
             MenuItem::action("Originalgröße", ZoomReset),
+            MenuItem::submenu(Menu::new("Oberflächengröße").items(crate::settings::UI_SCALES.map(|scale| {
+                MenuItem::action(format!("{scale} %"), SetUiScale(scale)).checked(settings.ui_scale == scale)
+            }))),
             MenuItem::separator(),
             MenuItem::submenu(Menu::new("Falten").items([
                 MenuItem::action("Alles zuklappen", FoldAll),
