@@ -34,7 +34,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use gpui_kit::*;
 use uwunotes_session::SessionStore;
 
-use crate::menus::{Quit, SetAppearance, SetNyu, ToggleLineNumbers, ToggleSoftWrap, ZoomIn, ZoomOut, ZoomReset};
+use crate::menus::{Quit, SetAppearance, SetNyu, SetUiScale, ToggleLineNumbers, ToggleSoftWrap, ZoomIn, ZoomOut, ZoomReset};
 use crate::notes::Notes;
 use crate::settings::AppSettings;
 
@@ -132,6 +132,10 @@ fn main() {
         cx.on_action(|_: &ToggleLineNumbers, cx| AppSettings::update(cx, |s| s.line_numbers = !s.line_numbers));
         cx.on_action(|action: &SetAppearance, cx| AppSettings::update(cx, |s| s.appearance = action.0));
         cx.on_action(|action: &SetNyu, cx| AppSettings::update(cx, |s| s.nyu = action.0));
+        cx.on_action(|action: &SetUiScale, cx| {
+            AppSettings::update(cx, |s| s.ui_scale = action.0);
+            cx.refresh_windows();
+        });
         let zoom = |cx: &App| cx.try_global::<notes::EditorZoom>().map_or(100, |z| z.0);
         cx.on_action(move |_: &ZoomIn, cx| notes::set_zoom(notes::zoom_step(zoom(cx), true), cx));
         cx.on_action(move |_: &ZoomOut, cx| notes::set_zoom(notes::zoom_step(zoom(cx), false), cx));
