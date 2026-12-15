@@ -55,6 +55,9 @@ actions!(
         CloseFind,
         CheckUpdates,
         InstallUpdate,
+        ZoomIn,
+        ZoomOut,
+        ZoomReset,
     ]
 );
 
@@ -95,6 +98,12 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-z", ToggleSoftWrap, None),
         KeyBinding::new(m!(","), OpenSettings, None),
         KeyBinding::new("f1", About, None),
+        // Zoom: the editor's text only, as in the Tauri version (and Notepad++).
+        KeyBinding::new(m!("="), ZoomIn, None),
+        KeyBinding::new(m!("+"), ZoomIn, None),
+        KeyBinding::new(m!("shift-="), ZoomIn, None),
+        KeyBinding::new(m!("-"), ZoomOut, None),
+        KeyBinding::new(m!("0"), ZoomReset, None),
         // Search: Notepad++'s keys where it has them.
         KeyBinding::new(m!("f"), Find, None),
         KeyBinding::new(m!("h"), FindReplace, None),
@@ -191,6 +200,10 @@ pub fn build(settings: &Settings, recent: &[String]) -> Vec<Menu> {
         Menu::new("Ansicht").items([
             MenuItem::action("Zeilenumbruch", ToggleSoftWrap).checked(settings.soft_wrap),
             MenuItem::action("Zeilennummern", ToggleLineNumbers).checked(settings.line_numbers),
+            MenuItem::separator(),
+            MenuItem::action("Vergrößern", ZoomIn),
+            MenuItem::action("Verkleinern", ZoomOut),
+            MenuItem::action("Originalgröße", ZoomReset),
             MenuItem::separator(),
             MenuItem::submenu(Menu::new("Falten").items([
                 MenuItem::action("Alles zuklappen", FoldAll),
