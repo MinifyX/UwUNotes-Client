@@ -62,8 +62,8 @@ pub struct Settings {
     pub ui_scale: u32,
 }
 
-/// The UI sizes on offer; 125 by default, since 100 read too small on Windows (Mini, 15.12.).
-pub const UI_SCALES: [u32; 5] = [100, 115, 125, 150, 175];
+/// The UI sizes on offer. 100 % is sized against UwUMail (Mini, 15.12.: 1.0.2 was far too small).
+pub const UI_SCALES: [u32; 6] = [90, 100, 115, 125, 150, 175];
 
 impl Default for Settings {
     fn default() -> Self {
@@ -74,7 +74,7 @@ impl Default for Settings {
             line_numbers: true,
             confirm_close: true,
             plugins: Default::default(),
-            ui_scale: 125,
+            ui_scale: 100,
         }
     }
 }

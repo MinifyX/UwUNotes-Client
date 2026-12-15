@@ -934,16 +934,17 @@ impl Notes {
         ));
         Some(
             TitleBar::new()
+                .h(u(38.))
                 .bg(c.surface)
                 .border_color(c.surface)
                 .child(
                     h_flex()
                         .gap(u(8.))
                         .items_center()
-                        .child(img(mark).size(u(22.)))
+                        .child(img(mark).size(u(24.)))
                         .child(
                             h_flex()
-                                .text_size(u(15.))
+                                .text_size(u(16.))
                                 .font_weight(FontWeight::BOLD)
                                 .child(div().text_color(c.pink).child("UwU"))
                                 .child(div().text_color(c.ink).child("Notes")),
@@ -956,17 +957,27 @@ impl Notes {
     /// The tool row under the menus, as in the Tauri version.
     fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let c = cx.uwu().colors;
+        // Icon buttons sized like UwUMail's rail: 20 px icons on 34 px targets.
         let tool = |id: &'static str, icon: Icon, label: &'static str| {
-            Button::new(id)
-                .ghost()
-                .size(ButtonSize::Small)
-                .icon(icon)
-                .tooltip(label)
+            div()
+                .id(id)
+                .role(Role::Button)
+                .aria_label(SharedString::from(label))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(u(34.))
+                .rounded(u(8.))
+                .cursor_pointer()
+                .hover(|s| s.bg(c.elevated))
+                .tooltip(uwu_gpui::Tooltip::builder(label.into()))
+                .child(svg().path(icon.path()).size(u(20.)).text_color(c.ink))
         };
-        let separator = || div().w(u(1.)).h(u(18.)).mx(u(6.)).bg(c.hairline);
+        let separator = || div().w(u(1.)).h(u(22.)).mx(u(6.)).bg(c.hairline);
         h_flex()
             .flex_none()
-            .h(u(40.))
+            .h(u(44.))
             .px(u(8.))
             .gap(u(2.))
             .items_center()
@@ -1062,8 +1073,11 @@ pub struct EditorZoom(pub u32);
 
 impl Global for EditorZoom {}
 
-/// Editor text and the UI's rem at 100 % UI size; Ansicht › Oberflächengröße scales both.
-const BASE_FONT: f32 = 14.;
+/// The UI's rem at 100 % UI size, sized against UwUMail (menus 14 px, icons 20 px);
+/// Ansicht › Oberflächengröße scales it.
+const BASE_FONT: f32 = 16.;
+/// Editor text at 100 % UI size and 100 % zoom.
+const EDITOR_FONT: f32 = 15.;
 
 /// The UI size from the settings, as a factor (1.25 = 125 %).
 pub fn ui_scale(cx: &App) -> f32 {
@@ -1096,10 +1110,10 @@ pub fn set_zoom(zoom: u32, cx: &mut App) {
 /// UI and editor sizes; theme changes reset them, so after every one.
 fn apply_sizes(cx: &mut App) {
     let zoom = cx.try_global::<EditorZoom>().map_or(100, |z| z.0);
-    let font = BASE_FONT * ui_scale(cx);
+    let scale = ui_scale(cx);
     let theme = Theme::global_mut(cx);
-    theme.font_size = px(font);
-    theme.mono_font_size = px(font * zoom as f32 / 100.);
+    theme.font_size = px(BASE_FONT * scale);
+    theme.mono_font_size = px(EDITOR_FONT * scale * zoom as f32 / 100.);
 }
 
 /// Light, dark or whatever the system is in, as the settings say.
