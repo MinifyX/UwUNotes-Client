@@ -8,13 +8,14 @@
 
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_kit::component::input::{EditorState, InputEvent};
 use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::component::highlighter::HighlightTheme;
-use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _, GlobalState, Theme};
-use uwu_gpui::{nyu, Button, NyuCheer, NyuEmpty, NyuScene, ButtonSize, Icon, StatusBar, TabItem, Tabs, UwuTheme, UwuThemeExt as _};
+use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _, GlobalState, Theme, TitleBar};
+use uwu_gpui::{nyu, Button, NyuCheer, NyuEmpty, NyuScene, ButtonSize, Icon, StatusBar, UwuTheme, UwuThemeExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use uwunotes_editor::view::{EditorPane, LargeView};
@@ -798,31 +799,114 @@ impl Notes {
         });
     }
 
+    /// The tab row as the Tauri version drew it: editor tabs side by side,
+    /// split by hairlines, the active one on the editor's ground with a pink
+    /// line on top; a dot for unsaved changes, the cross on hover.
     fn render_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let tabs = self.docs.iter().map(|doc| TabItem::new(doc.name.clone()).dirty(doc.dirty));
+        let c = cx.uwu().colors;
+        let deep = cx
+            .theme()
+            .highlight_theme
+            .style
+            .editor_background
+            .unwrap_or(c.canvas.into());
+        let modified = cx.theme().highlight_theme.style.status.modified(cx);
+        let tabs = self.docs.iter().enumerate().map(|(ix, doc)| {
+            let active = ix == self.active;
+            let group: SharedString = format!("tab-{ix}").into();
+            let close = div()
+                .id(("tab-close", ix))
+                .flex_none()
+                .size(px(20.))
+                .mr(px(6.))
+                .rounded(px(4.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .hover(|s| s.bg(c.elevated))
+                .on_click(cx.listener(move |this, _, window, cx| {
+                    cx.stop_propagation();
+                    this.close(ix, window, cx);
+                }))
+                .child(
+                    div()
+                        .when(doc.dirty || !active, |d| d.invisible())
+                        .group_hover(group.clone(), |s| s.visible())
+                        .child(Icon::Close.el(c.muted)),
+                )
+                .when(doc.dirty, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .size(px(7.))
+                            .rounded_full()
+                            .bg(modified)
+                            .group_hover(group.clone(), |s| s.invisible()),
+                    )
+                });
+            div()
+                .id(("tab", ix))
+                .group(group)
+                .relative()
+                .flex()
+                .flex_none()
+                .items_center()
+                .max_w(px(220.))
+                .h_full()
+                .border_r_1()
+                .border_color(c.hairline)
+                .text_size(px(13.))
+                .font_weight(FontWeight::MEDIUM)
+                .cursor_pointer()
+                .map(|tab| {
+                    if active {
+                        tab.bg(deep).text_color(c.ink).child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .left_0()
+                                .right_0()
+                                .h(px(2.))
+                                .bg(c.pink),
+                        )
+                    } else {
+                        tab.text_color(c.muted).hover(|s| s.bg(c.elevated))
+                    }
+                })
+                .on_click(cx.listener(move |this, _, window, cx| this.activate(ix, window, cx)))
+                .on_mouse_down(
+                    MouseButton::Middle,
+                    cx.listener(move |this, _, window, cx| this.close(ix, window, cx)),
+                )
+                .child(
+                    div()
+                        .pl(px(12.))
+                        .pr(px(4.))
+                        .overflow_hidden()
+                        .text_ellipsis()
+                        .whitespace_nowrap()
+                        .child(doc.name.clone()),
+                )
+                .child(close)
+        });
         h_flex()
             .w_full()
+            .h(px(34.))
             .flex_none()
-            .items_center()
+            .pr(px(4.))
+            .bg(c.surface)
+            .border_b_1()
+            .border_color(c.hairline)
             .child(
-                div().flex_1().min_w_0().child(
-                    Tabs::new("tabs")
-                        .children_tabs(tabs)
-                        .selected(self.active)
-                        .track_scroll(&self.tab_scroll)
-                        .on_select({
-                            let this = cx.entity().downgrade();
-                            move |ix, window, cx| {
-                                this.update(cx, |this, cx| this.activate(ix, window, cx)).ok();
-                            }
-                        })
-                        .on_close({
-                            let this = cx.entity().downgrade();
-                            move |ix, window, cx| {
-                                this.update(cx, |this, cx| this.close(ix, window, cx)).ok();
-                            }
-                        }),
-                ),
+                div()
+                    .id("tabs")
+                    .flex()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .overflow_x_scroll()
+                    .track_scroll(&self.tab_scroll)
+                    .children(tabs),
             )
             .child(
                 Button::new("new-note")
@@ -830,34 +914,144 @@ impl Notes {
                     .size(ButtonSize::Small)
                     .icon(Icon::Add)
                     .tooltip("Neu")
-                    .on_click(cx.listener(|this, _, window, cx| this.new_note(&NewNote, window, cx))),
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.new_note(&NewNote, window, cx)),
+                    ),
             )
     }
 
-    fn status_line(&self) -> SharedString {
-        if !self.status.is_empty() {
-            return self.status.clone();
+    /// Off the Mac the window draws its own title bar, like the Tauri
+    /// version: the UwUNotes mark and name on the suite's surface, the
+    /// window buttons on the right. macOS keeps its own.
+    fn render_title_bar(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if cfg!(target_os = "macos") {
+            return None;
         }
-        if let Some(remote) = self.docs.get(self.active).and_then(|d| d.remote.as_ref()) {
-            let eol = match remote.eol {
-                uwunotes_fs::Eol::Crlf => "CRLF",
-                uwunotes_fs::Eol::Cr => "CR",
-                uwunotes_fs::Eol::Lf => "LF",
-            };
+        let c = cx.uwu().colors;
+        let mark = Arc::new(Image::from_bytes(
+            ImageFormat::Svg,
+            include_bytes!("../../../brand/uwunotes-symbol.svg").to_vec(),
+        ));
+        Some(
+            TitleBar::new()
+                .bg(c.surface)
+                .border_color(c.surface)
+                .child(
+                    h_flex()
+                        .gap(px(8.))
+                        .items_center()
+                        .child(img(mark).size(px(20.)))
+                        .child(
+                            h_flex()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::BOLD)
+                                .child(div().text_color(c.pink).child("UwU"))
+                                .child(div().text_color(c.ink).child("Notes")),
+                        ),
+                )
+                .into_any_element(),
+        )
+    }
+
+    /// The tool row under the menus, as in the Tauri version.
+    fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = cx.uwu().colors;
+        let tool = |id: &'static str, icon: Icon, label: &'static str| {
+            Button::new(id)
+                .ghost()
+                .size(ButtonSize::Small)
+                .icon(icon)
+                .tooltip(label)
+        };
+        let separator = || div().w(px(1.)).h(px(18.)).mx(px(6.)).bg(c.hairline);
+        h_flex()
+            .flex_none()
+            .h(px(36.))
+            .px(px(8.))
+            .gap(px(2.))
+            .items_center()
+            .bg(c.surface)
+            .border_t_1()
+            .border_b_1()
+            .border_color(c.hairline)
+            .child(
+                tool("tool-new", Icon::NewFile, "Neu")
+                    .on_click(cx.listener(|this, _, w, cx| this.new_note(&NewNote, w, cx))),
+            )
+            .child(
+                tool("tool-open", Icon::FolderOpen, "Öffnen…")
+                    .on_click(cx.listener(|this, _, w, cx| this.open(&Open, w, cx))),
+            )
+            .child(
+                tool("tool-save", Icon::Save, "Speichern")
+                    .on_click(cx.listener(|this, _, w, cx| this.save(&Save, w, cx))),
+            )
+            .child(
+                tool("tool-save-all", Icon::SaveAll, "Alle speichern")
+                    .on_click(cx.listener(|this, _, w, cx| this.save_all(&SaveAll, w, cx))),
+            )
+            .child(
+                tool("tool-close", Icon::CloseFile, "Schließen")
+                    .on_click(cx.listener(|this, _, w, cx| this.close_tab(&CloseTab, w, cx))),
+            )
+            .child(
+                tool("tool-close-all", Icon::CloseAll, "Alle schließen")
+                    .on_click(cx.listener(|this, _, w, cx| this.close_all(&CloseAll, w, cx))),
+            )
+            .child(separator())
+            .child(
+                tool("tool-find", Icon::Search, "Suchen…")
+                    .on_click(cx.listener(|this, _, w, cx| this.find(&Find, w, cx))),
+            )
+            .child(
+                tool("tool-replace", Icon::Replace, "Ersetzen…")
+                    .on_click(cx.listener(|this, _, w, cx| this.find_replace(&FindReplace, w, cx))),
+            )
+    }
+
+    /// What the status bar says: the message or where the text lives on the
+    /// left, encoding and line ends on the right, as in the Tauri version.
+    fn status_line(&self) -> (SharedString, Option<SharedString>) {
+        let eol_name = |eol: &uwunotes_fs::Eol| match eol {
+            uwunotes_fs::Eol::Crlf => "CRLF",
+            uwunotes_fs::Eol::Cr => "CR",
+            uwunotes_fs::Eol::Lf => "LF",
+        };
+        let doc = self.docs.get(self.active);
+        let (place, end) = if let Some(remote) = doc.and_then(|d| d.remote.as_ref()) {
             let root = if remote.sudo { " · als root" } else { "" };
-            return format!("{}:{}{root} · {}{} · {eol}", remote.host_name, remote.path, remote.encoding, if remote.bom { " mit BOM" } else { "" }).into();
-        }
-        match self.docs.get(self.active).and_then(|d| d.file.as_ref()) {
-            Some(file) => {
-                let eol = match file.eol {
-                    uwunotes_fs::Eol::Crlf => "CRLF",
-                    uwunotes_fs::Eol::Cr => "CR",
-                    uwunotes_fs::Eol::Lf => "LF",
-                };
-                format!("{} · {}{} · {eol}", file.path.display(), file.encoding, if file.bom { " mit BOM" } else { "" }).into()
-            }
-            None => "Notiz, noch nicht gespeichert · bleibt auch nach dem Schließen erhalten".into(),
-        }
+            (
+                format!("{}:{}{root}", remote.host_name, remote.path),
+                Some(format!(
+                    "{}{} · {}",
+                    remote.encoding,
+                    if remote.bom { " mit BOM" } else { "" },
+                    eol_name(&remote.eol)
+                )),
+            )
+        } else if let Some(file) = doc.and_then(|d| d.file.as_ref()) {
+            (
+                file.path.display().to_string(),
+                Some(format!(
+                    "{}{} · {}",
+                    file.encoding,
+                    if file.bom { " mit BOM" } else { "" },
+                    eol_name(&file.eol)
+                )),
+            )
+        } else {
+            (
+                "Notiz, noch nicht gespeichert · bleibt auch nach dem Schließen erhalten"
+                    .to_owned(),
+                None,
+            )
+        };
+        let start = if self.status.is_empty() {
+            place.into()
+        } else {
+            self.status.clone()
+        };
+        (start, end.map(Into::into))
     }
 }
 
@@ -874,16 +1068,44 @@ pub fn apply_appearance(window: &mut Window, cx: &mut App) {
     if current.dark != dark {
         UwuTheme::new(dark, current.high_contrast).apply(cx);
     }
-    // The UwU theme set has no syntax section, so the kit keeps the highlight
-    // theme it started with: a light editor background under light dark-mode
-    // text. Take the kit's syntax colours for the mode, and the background
-    // from the UwU theme (an unset editor background falls back to it).
-    let mut highlight = if dark { HighlightTheme::default_dark() } else { HighlightTheme::default_light() }.as_ref().clone();
-    highlight.style.editor_background = None;
+    // The UwU theme set has no syntax section, so the editor gets the old
+    // UwUNotes code colours (code_theme.json, made from the Tauri app's
+    // code.css): the deep ground, its gutter, pink caret and keywords.
+    let code = CodeTheme::get(dark, current.high_contrast);
     let theme = Theme::global_mut(cx);
-    if *theme.highlight_theme != highlight {
-        theme.highlight_theme = std::sync::Arc::new(highlight);
+    // Theme changes reset all three, so compare all three.
+    if *theme.highlight_theme != code.highlight
+        || theme.caret != code.caret
+        || theme.selection != code.selection
+    {
+        theme.highlight_theme = std::sync::Arc::new(code.highlight);
+        theme.caret = code.caret;
+        theme.selection = code.selection;
         cx.refresh_windows();
+    }
+}
+
+/// One of the four editor colour sets in `code_theme.json`.
+#[derive(serde::Deserialize)]
+struct CodeTheme {
+    #[serde(flatten)]
+    highlight: HighlightTheme,
+    caret: Hsla,
+    selection: Hsla,
+}
+
+impl CodeTheme {
+    fn get(dark: bool, high_contrast: bool) -> Self {
+        let key = match (dark, high_contrast) {
+            (false, false) => "light",
+            (true, false) => "dark",
+            (false, true) => "hl",
+            (true, true) => "hd",
+        };
+        let mut all: std::collections::HashMap<String, CodeTheme> =
+            serde_json::from_str(include_str!("code_theme.json"))
+                .expect("code_theme.json is valid");
+        all.remove(key).expect("code_theme.json has all four sets")
     }
 }
 
@@ -953,7 +1175,10 @@ impl Render for Notes {
         };
         let theme = cx.theme();
         let (background, foreground) = (theme.background, theme.foreground);
-        let status = self.status_line();
+        let (status, status_end) = self.status_line();
+        let muted = cx.uwu().colors.muted;
+        let title_bar = self.render_title_bar(cx);
+        let toolbar = self.render_toolbar(cx);
         let find_bar = self.find.open.then(|| self.render_find_bar(cx).into_any_element());
         let results = self.render_results(cx).map(|r| r.into_any_element());
         let panels = crate::plugins::panels(&self.plugins, cx);
@@ -1002,7 +1227,9 @@ impl Render for Notes {
         crate::plugins::register(root, cx)
             // The kit's menu bar is size_full at its root: without a fixed row
             // it takes the whole window.
-            .child(div().flex_none().h(px(28.)).child(self.menu_bar.clone()))
+            .children(title_bar)
+            .child(div().flex_none().h(px(28.)).px(px(6.)).bg(cx.uwu().colors.surface).child(self.menu_bar.clone()))
+            .child(toolbar)
             .child(self.render_tabs(cx))
             .children(find_bar)
             .child(
@@ -1026,8 +1253,15 @@ impl Render for Notes {
             .children(panels)
             .child(
                 StatusBar::new()
-                    .start(status)
-                    .end(div().when(self.saves > 0, |end| end.child(NyuCheer::new(("saved", self.saves))))),
+                    .start(div().text_color(muted).overflow_hidden().text_ellipsis().whitespace_nowrap().child(status))
+                    .end(
+                        h_flex()
+                            .gap(px(12.))
+                            .items_center()
+                            .text_color(muted)
+                            .when(self.saves > 0, |end| end.child(NyuCheer::new(("saved", self.saves))))
+                            .children(status_end),
+                    ),
             )
     }
 }
