@@ -34,7 +34,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use gpui_kit::*;
 use uwunotes_session::SessionStore;
 
-use crate::menus::{Quit, SetAppearance, SetNyu, ToggleLineNumbers, ToggleSoftWrap};
+use crate::menus::{Quit, SetAppearance, SetNyu, ToggleLineNumbers, ToggleSoftWrap, ZoomIn, ZoomOut, ZoomReset};
 use crate::notes::Notes;
 use crate::settings::AppSettings;
 
@@ -117,7 +117,8 @@ fn main() {
         let poses = match beside.filter(|dir| dir.is_dir()) {
             Some(dir) => Some(uwu_gpui::NyuPoses::dir(dir)),
             None if nyu_files::EMBEDDED => Some(uwu_gpui::NyuPoses::embedded(nyu_files::file)),
-            None => None,
+            // No poses: draw no Nyu rather than her dashed outline.
+            None => Some(uwu_gpui::NyuPoses::dir(PathBuf::new())),
         };
         if let Some(poses) = poses {
             uwu_gpui::nyu::set_poses(poses.app(uwu_gpui::NyuPose::Notiz), cx);
@@ -131,6 +132,10 @@ fn main() {
         cx.on_action(|_: &ToggleLineNumbers, cx| AppSettings::update(cx, |s| s.line_numbers = !s.line_numbers));
         cx.on_action(|action: &SetAppearance, cx| AppSettings::update(cx, |s| s.appearance = action.0));
         cx.on_action(|action: &SetNyu, cx| AppSettings::update(cx, |s| s.nyu = action.0));
+        let zoom = |cx: &App| cx.try_global::<notes::EditorZoom>().map_or(100, |z| z.0);
+        cx.on_action(move |_: &ZoomIn, cx| notes::set_zoom(notes::zoom_step(zoom(cx), true), cx));
+        cx.on_action(move |_: &ZoomOut, cx| notes::set_zoom(notes::zoom_step(zoom(cx), false), cx));
+        cx.on_action(|_: &ZoomReset, cx| notes::set_zoom(100, cx));
 
         // Off the Mac the window draws its own title bar (notes.rs), as the
         // Tauri version did; macOS keeps the system's.

@@ -15,7 +15,7 @@ use gpui_kit::component::input::{EditorState, InputEvent};
 use gpui_kit::component::menu::AppMenuBar;
 use gpui_kit::component::highlighter::HighlightTheme;
 use gpui_kit::component::{h_flex, v_flex, ActiveTheme as _, GlobalState, Theme, TitleBar};
-use uwu_gpui::{nyu, Button, NyuCheer, NyuEmpty, NyuScene, ButtonSize, Icon, StatusBar, UwuTheme, UwuThemeExt as _};
+use uwu_gpui::{nyu, Button, Nyu, NyuCheer, NyuPose, NyuEmpty, NyuScene, ButtonSize, Icon, StatusBar, UwuTheme, UwuThemeExt as _};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use uwunotes_editor::view::{EditorPane, LargeView};
@@ -1055,6 +1055,43 @@ impl Notes {
     }
 }
 
+/// The editor's zoom in percent: Ctrl+wheel, Ctrl+Plus/Minus/0. A magnifying
+/// glass, not a setting, as in the Tauri version: kept for the run, never saved.
+#[derive(Clone, Copy)]
+pub struct EditorZoom(pub u32);
+
+impl Global for EditorZoom {}
+
+/// Editor text at 100 %, as in the Tauri version.
+const EDITOR_FONT: f32 = 14.;
+/// The UI's rem: a step above the kit's 14 px, so menus and icons read like the Tauri version's.
+const UI_FONT: f32 = 15.;
+const ZOOM_STEPS: [u32; 14] = [50, 67, 75, 80, 90, 100, 110, 125, 150, 175, 200, 250, 300, 400];
+
+/// The next step up (`up`) or down from the current zoom, even off the grid.
+pub fn zoom_step(current: u32, up: bool) -> u32 {
+    let next = if up {
+        ZOOM_STEPS.iter().copied().find(|&s| s > current)
+    } else {
+        ZOOM_STEPS.iter().rev().copied().find(|&s| s < current)
+    };
+    next.unwrap_or(current)
+}
+
+pub fn set_zoom(zoom: u32, cx: &mut App) {
+    cx.set_global(EditorZoom(zoom));
+    apply_sizes(cx);
+    cx.refresh_windows();
+}
+
+/// UI and editor sizes; theme changes reset them, so after every one.
+fn apply_sizes(cx: &mut App) {
+    let zoom = cx.try_global::<EditorZoom>().map_or(100, |z| z.0);
+    let theme = Theme::global_mut(cx);
+    theme.font_size = px(UI_FONT);
+    theme.mono_font_size = px(EDITOR_FONT * zoom as f32 / 100.);
+}
+
 /// Light, dark or whatever the system is in, as the settings say.
 pub fn apply_appearance(window: &mut Window, cx: &mut App) {
     // Not `uwu_gpui::follow_system_appearance`: that one always follows the
@@ -1071,6 +1108,7 @@ pub fn apply_appearance(window: &mut Window, cx: &mut App) {
     // The UwU theme set has no syntax section, so the editor gets the old
     // UwUNotes code colours (code_theme.json, made from the Tauri app's
     // code.css): the deep ground, its gutter, pink caret and keywords.
+    apply_sizes(cx);
     let code = CodeTheme::get(dark, current.high_contrast);
     let theme = Theme::global_mut(cx);
     // Theme changes reset all three, so compare all three.
@@ -1224,7 +1262,27 @@ impl Render for Notes {
             .on_action(cx.listener(Self::previous_result))
             .on_action(cx.listener(Self::check_updates))
             .on_action(cx.listener(Self::install_update));
-        crate::plugins::register(root, cx)
+        // Ctrl+wheel zooms, caught before the editor would scroll with it.
+        let wheel = canvas(
+            |_, _, _| {},
+            |_, _, window, _| {
+                window.on_mouse_event(|event: &ScrollEvent, phase, _, cx| {
+                    if phase != DispatchPhase::Capture || !event.modifiers.secondary(cx) {
+                        return;
+                    }
+                    let dy = event.delta.pixel_delta(px(16.)).y;
+                    if dy == px(0.) {
+                        return;
+                    }
+                    cx.stop_propagation();
+                    let current = cx.try_global::<EditorZoom>().map_or(100, |z| z.0);
+                    set_zoom(zoom_step(current, dy > px(0.)), cx);
+                });
+            },
+        )
+        .absolute()
+        .size_full();
+        crate::plugins::register(root.relative().child(wheel), cx)
             // The kit's menu bar is size_full at its root: without a fixed row
             // it takes the whole window.
             .children(title_bar)
@@ -1253,7 +1311,16 @@ impl Render for Notes {
             .children(panels)
             .child(
                 StatusBar::new()
-                    .start(div().text_color(muted).overflow_hidden().text_ellipsis().whitespace_nowrap().child(status))
+                    .start(
+                        h_flex()
+                            .gap(px(8.))
+                            .items_center()
+                            .min_w_0()
+                            // Nyu sits at the left end of the bar, as in the Tauri version:
+                            // in the bar, not over the text, only her ears poke above it.
+                            .child(div().flex_none().mt(px(-10.)).child(Nyu::pose(NyuPose::Froh).size(34.)))
+                            .child(div().text_color(muted).overflow_hidden().text_ellipsis().whitespace_nowrap().child(status)),
+                    )
                     .end(
                         h_flex()
                             .gap(px(12.))
@@ -1263,5 +1330,19 @@ impl Render for Notes {
                             .children(status_end),
                     ),
             )
+    }
+}
+
+#[cfg(test)]
+mod zoom_tests {
+    use super::zoom_step;
+
+    #[test]
+    fn steps_along_the_grid_and_stops_at_the_ends() {
+        assert_eq!(zoom_step(100, true), 110);
+        assert_eq!(zoom_step(100, false), 90);
+        assert_eq!(zoom_step(105, false), 100);
+        assert_eq!(zoom_step(400, true), 400);
+        assert_eq!(zoom_step(50, false), 50);
     }
 }
