@@ -9331,7 +9331,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-fs"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chardetng",
  "digest 0.10.7",
@@ -9353,7 +9353,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-git"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
  "tracing",
@@ -9361,7 +9361,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-native"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "async-channel",
  "dirs 6.0.0",
@@ -9392,14 +9392,14 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-opened"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "url",
 ]
 
 [[package]]
 name = "uwunotes-remote"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "chacha20poly1305",
  "keyring",
@@ -9421,7 +9421,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-run"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "libc",
  "serde",
@@ -9430,7 +9430,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-search"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
  "uwunotes-fs",
@@ -9438,7 +9438,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-session"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "serde",
  "serde_json",
@@ -9448,7 +9448,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-text"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "html-escape",
  "percent-encoding",
@@ -9460,7 +9460,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-update"
-version = "1.0.0"
+version = "1.0.1"
 dependencies = [
  "base64 0.22.1",
  "minisign-verify",

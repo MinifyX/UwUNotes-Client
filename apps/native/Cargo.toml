@@ -3,7 +3,7 @@ name = "uwunotes-native"
 description = "UwUNotes as a native app (GPUI): first cut"
 # Kept equal to apps/desktop and apps/setup: the setup refuses a payload
 # of another version, and the updater compares against this one.
-version = "1.0.0"
+version = "1.0.1"
 edition = "2021"
 license = "GPL-3.0-only"
 publish = false
