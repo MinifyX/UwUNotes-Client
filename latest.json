@@ -1,35 +1,35 @@
 {
-  "version": "1.0.3",
-  "notes": "Everything larger, like in UwUMail\n\n- Text, icons, tabs, title bar and status bar now have the same sizes as UwUMail\n- Nyu sits fully inside the status bar and is no longer cut off by the line\n- New: View › Interface size (90 to 175 %) in case everything is still too small or too large",
-  "pub_date": "2026-12-15T10:57:09Z",
+  "version": "1.0.4",
+  "notes": "New app icon and painted Nyu in the setup\n\n- UwUNotes has the new pink UwUSuite sticker icon in the taskbar, the Start menu, the Dock and Linux menus\n- The setup now greets you with the painted Nyu while installing, when done and when removing\n- If something goes wrong, the setup shows only the error, without Nyu",
+  "pub_date": "2026-12-23T12:56:09Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWmh2aThNbWZvanJhaWowV0U4YWhjOXVEdEZvNzRRSHg1U3RzNG4veFlLQWx4bGV5TTcwWXlNMndzWVcxYVpkZlNieEY2bklsOEloYytmOW13am45aEFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzMyMjA1CWZpbGU6VXdVTm90ZXMtU2V0dXAtMS4wLjMuZXhlCjVaV2trVUdJQXg4LzBpRnNQdW8xdWF0K1MrVnM1amQwT01UcExQNmx1QU4rdVcvOG5uSlhEOGgxNXZHZEtLdUFJbmVDTXF5WXNOcTRFU3lraE8vSUFnPT0K",
-      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.3/UwUNotes-windows-x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWmt6MUhxMGo3LzczZmdzQkxPaHppYzBkR3Y2QzgxZkNZcXNtbnFCc0hVY0tpMWpHWlBOMTgxSGgrV2tPS25veEg3akw3djIweERRSmpMRlc0ZU9mcndrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDMwNTQ0CWZpbGU6VXdVTm90ZXMtU2V0dXAtMS4wLjQuZXhlCk1Lb0VWUVBkaXZJS3VWZzNMclBpUW9YUnBQdUpOcXk1K1NwcW9RVWJpc0tlYnE2T0NiQXpSdTlRVXJJZndwVEJZTmY0WmgwV25Od1JmeWdWWFltS0RBPT0K",
+      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.4/UwUNotes-windows-x64-setup.exe"
     },
     "windows-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWmtUeEVVN2E0dFdlTGNRZGJ3Wk9kTHZaKzR0N2Z6ZXJZbTVqaHdTY2hITUpRTlhWbXBnaUY2Nm5vSlJJdEpmRE9iRkcxVGZIZy9veTVBd2ZoZGJRdHd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzMyMjA1CWZpbGU6VXdVTm90ZXMtU2V0dXAtMS4wLjMtd2luZG93cy1hcm02NC5leGUKZEc2TVJDMXJuN2xONS9PRGZyU1BHUmxkaUN5L0NFSHJKNmFZVmIzOFpIWlQvVjRkRDVzMjQydTNlV29LUnZqUDJPRXh2OG04UGhJa1lFYzJPQ0RpQXc9PQo=",
-      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.3/UwUNotes-windows-arm64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWm9EendVQVNvQkZwRGtSWVFML1pwWTdHdTZRcklWd3dWSWRKa05jYXg1ZmR5bGJ6UkJYT1RNNGc4WUN2MW93UHliRHI4VzBZLzFITm95VlgzZGRIekFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDMwNTQ0CWZpbGU6VXdVTm90ZXMtU2V0dXAtMS4wLjQtd2luZG93cy1hcm02NC5leGUKdHYxblJSeHQyajNzWTFRYWVJMmlMaitQK2xuT2E1ZFVYRHJFZjM0K2V6UkJEaG9PTGthVFMyRzJ4bldqU2piNTYxYWFEdUtENTNyTFdUMjhQbk42QUE9PQo=",
+      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.4/UwUNotes-windows-arm64-setup.exe"
     },
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWm9JaEJEeVl6eGZTUndwNXJ6MGtnUEkvdVRyd1NpWUVaWjVTNVhXRU5pdzU2ZVFNelB4enR6cEpZd2hHb0E0d1V3UEhaa0QzTXNGK2hCVlJyUUw4Y3dVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzMyMjA1CWZpbGU6VXdVTm90ZXMtU2V0dXAtMS4wLjMtbWFjb3MtYXJtNjQuZG1nClNTR2pHQmRDNXRPU2dCcDZrZ29tclpYZ2lZVU9WeTBabVFCV2tNNTdRWUJUMUFVbDQ0WXBhakJ5aVZkUC9icjFXSnBWRm1PZ2lTWmh2ajMrYVEvcUF3PT0K",
-      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.3/UwUNotes-macos-arm64.dmg"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWmwyeUE0R3dpZWdsdG53dWdSQ2ZoOW5LcjIrcmp4UUdQeXpKODdtU1NSRlFycGpoaFJWQ3JGV1lmemJtQmRjNm5Ebm1ETStqREY2ZTF5eWhXVVVuOVFvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDMwNTQ0CWZpbGU6VXdVTm90ZXMtU2V0dXAtMS4wLjQtbWFjb3MtYXJtNjQuZG1nCkRVYkdnRU9yakQxOFoxYXVWai9ZRjBCYUJSSWR0OWdDY0U2T3hQdlhkOFpJb2FLcFM0YVlnUHpHUmJFa0JUVDdEQkVVR09LTlg2VUE2aEZjMXcvSkRRPT0K",
+      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.4/UwUNotes-macos-arm64.dmg"
     },
     "linux-x86_64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWnZMOGdxdE9FN3QxdUgzS2xjN0t0RTNOZ1l1QzIzYnhaa0h2SGlSRnZYVGlMMFI0dUNaZkpJbkhzbW1tRkNtZnhFSGxzTUEwNjhrZ0ZoRnVrNWxqV3dzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzMyMjA1CWZpbGU6VXdVTm90ZXMtMS4wLjMtbGludXgteDg2XzY0LmRlYgpNRVFtUUh1Q1QzWmhsN0JXU0tBMS95NVZlSkhucHBaRUpsNkFGeWhjdnh6SlY2bEtsQzlnT0U4bWFlUEp2bXZnOWpNTk9CaklLb25mcGRyQ05OZnRCUT09Cg==",
-      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.3/UwUNotes-linux-x64.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWnBnKzdZOGhIaXVUbDUyQTdnWUhhcStrY0VsQmJiaWN5YmowNDR4MTAyb3JKMXl0RGFuUE5vYnJaWFlkR0NQUVpDSWdvNFRxdDZDaHhDN2VYNTFCUndRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDMwNTQ1CWZpbGU6VXdVTm90ZXMtMS4wLjQtbGludXgteDg2XzY0LmRlYgpmSXJrZkliaU9YdC9LeWFnaE42QzhCZllUNG9uNk9RY1M5TWhoSHQ3VWVhaG0yWFFONU90eURmakhKSHJzNnFaY29lM3VZY3lkQ0FEMEp3NWpyakJEdz09Cg==",
+      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.4/UwUNotes-linux-x64.deb"
     },
     "linux-aarch64-deb": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWmw4dDZhVUd4TnUvZ3R5S2tkNXAxUVlzcVdJK2FQckRHY3RTVjJKODUvN1ZtMlE0cUpaMHo2Q1VQU1ozN3hDUkdlWWVPQVlBZkRid1RSZ1pCYkQwREFzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzMyMjA1CWZpbGU6VXdVTm90ZXMtMS4wLjMtbGludXgtYWFyY2g2NC5kZWIKOTZaakZ5QzZRTDFhUC9EVWN4dndoa2RKSy84OTdST0FkRERFSHlSTE50TEhyQVZxd1pIbW1haGZuOGY2MTFuVGhqTk5oc0xDbHF4VXI5UldkMnRiQ2c9PQo=",
-      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.3/UwUNotes-linux-arm64.deb"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWnZGNTB2aEZpZEkvak9McVNXdjFNWlVSaTZCUUlQbzk4Mkc4RW9CNWJ2NzdPOWVneVJEOTRqS0NJZ3lBVDJ1Z1pGTVNCempkeUxUZjVVMmNnY3h6R0FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDMwNTQ1CWZpbGU6VXdVTm90ZXMtMS4wLjQtbGludXgtYWFyY2g2NC5kZWIKVDB3MUdXbUNqazJtVzJCWU85a3NEcGxJQm5OcVNzMDliNi81bFVQSWZCbXJ6Q1RFejEwdENYQnQ3NWJNbkNmZS9mUUJBc2x5V21xQmxzanNXMTI1Q1E9PQo=",
+      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.4/UwUNotes-linux-arm64.deb"
     },
     "linux-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWmgrNnFzbmxkNjE1ZmgrWXFQeWRoSUxjeXZhV2xEU0puYnlReFlsa3NVME9RTjNpTSs1b3N6a0piU0NjcTVIMkRldkNVb1B3Q0dPM2h5SDZBcjlHRHdRPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzMyMjA2CWZpbGU6VXdVTm90ZXMtMS4wLjMtbGludXgtYWFyY2g2NC1wb3J0YWJsZS50YXIuZ3oKQWhkVmM4dkY4WHd2dWlQRWpISzVCNkhQZ0hJNVVrWlpXZUFFOThKeVkwcEFmQWE0WG5Ma2paTVdoK1JmZFU1WUNYaExLUXBZOUd2Z0NwV2g3VDVvQmc9PQo=",
-      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.3/UwUNotes-linux-arm64-portable.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWnRZY2wvWVJLSjNxZDBuR3hTeVdtRW93NmVDRmw3QU1tQklSQ2ZRQjIwNllKMlFZdVhXTDhLSExmL2IzcUdpMkp0Nmo4ejFMM3FnUzRPQlN0VDJ2d1FVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDMwNTQ1CWZpbGU6VXdVTm90ZXMtMS4wLjQtbGludXgtYWFyY2g2NC1wb3J0YWJsZS50YXIuZ3oKeVpPOGNsaU9PeUlEU3A1MExFekFpRUpGSnFZZm1Tc2RQWHZiMFZuMEJUWE14QmVlbUlIVDlMRHJtWUwwejlOVGsvN0hadHRvVjdqWFJrNmIzcXlTQ2c9PQo=",
+      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.4/UwUNotes-linux-arm64-portable.tar.gz"
     },
     "linux-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWmp4cElNd3VnNkR3MzdXbkhvWTZ5NHdnV092UVF5eEk4b210Q0NReDQyMHA2TllZYnMxalR2MDZHd1FkL2xRNm1tNXhMVENRYTNsbExhYjcxSE54VFE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3MzMyMjA2CWZpbGU6VXdVTm90ZXMtU2V0dXAtMS4wLjMtbGludXgteDg2XzY0LnRhci5negpQSVJrZjZEUUlVS2lxK05KYkJrQ2w1SGt2QkVvWWt5VkRZcXg4MHB2ZTI1cG5GdWg2Y09ibUFuWGQ4QTBON1Erelc4TmNVa0pjb2Y0eEVEUExDZDJDUT09Cg==",
-      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.3/UwUNotes-update-linux-x64.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVTazV0SzhJK2xmWnV3M3hWTDhUZUhubHlIVjBWQ3orOTlVK2VUc21helpUUVQya0RPVUkyRTVJNjcveEVFeDljRWh5djIxT29qWmNMTlVtaGJUa2tnVURCME5HTCtHMUE0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDMwNTQ1CWZpbGU6VXdVTm90ZXMtU2V0dXAtMS4wLjQtbGludXgteDg2XzY0LnRhci5negpOdEpuV2pyWUpycm9CdDNYYXZhSG8wU1B1YVY0dDMxZUZNNFlHbFI3UXVDUmdCbWpsY1d3Wmh0VUhhVnBFQ3ZRYU5VTGNxNG1hQ1p5ZkJ1Z1RqSnRDUT09Cg==",
+      "url": "https://github.com/MinifyX/UwUNotes-Client/releases/download/v1.0.4/UwUNotes-update-linux-x64.tar.gz"
     }
   }
 }
