@@ -15,13 +15,13 @@ with the text you are staring at in the deepest part of the window.
 
 ## What stays in the app
 
-| Where                                      | What                                                                  |
-| ------------------------------------------ | --------------------------------------------------------------------- |
-| `apps/desktop/src/styles/tokens.css`       | `--uwu-deep`, `--uwu-deep-gutter`, the app's shade and scrim          |
-| `apps/desktop/src/styles/code.css`         | Syntax colours and editor furniture (below)                           |
-| `apps/desktop/src/styles/fonts.css`        | UwU Console, the app's own editor font                                |
-| `apps/desktop/src/components/nyu/`         | Nyu as a notebook, built on the package's `NYU`, `NyuFace`, `Sticker` |
-| `apps/desktop/src/components/TitleBar.tsx` | The package `TitleBar` off the Mac, plus the menu bar and toolbar     |
+| Where                                      | What                                                              |
+| ------------------------------------------ | ----------------------------------------------------------------- |
+| `apps/desktop/src/styles/tokens.css`       | `--uwu-deep`, `--uwu-deep-gutter`, the app's shade and scrim      |
+| `apps/desktop/src/styles/code.css`         | Syntax colours and editor furniture (below)                       |
+| `apps/desktop/src/styles/fonts.css`        | UwU Console, the app's own editor font                            |
+| `apps/desktop/src/components/nyu/`         | Legacy editor only (Design 1.17): Nyu as a vector notebook        |
+| `apps/desktop/src/components/TitleBar.tsx` | The package `TitleBar` off the Mac, plus the menu bar and toolbar |
 
 Everything else imports from `@uwusuite/design`. Components never use raw hex
 values; if a colour is missing, the fix is a token, not an inline value.
@@ -145,23 +145,22 @@ suite: pills for buttons, 16 px dialogs, shadows only on floating layers.
 
 ## Nyu, the mascot
 
-Nyu is the same cat as in UwUMail and UwUSSH — the envelope became a terminal in
-UwUSSH, and here it is a **notebook**. A pink spiral-bound notebook seen
-head-on: the binding on the left, a darker elastic band on the right, two ruled
-lines below the face, cat ears at the top corners and a yellow pencil tucked
-behind the right ear. The cover is the face: UwU eyes, `w` mouth, blush.
+Nyu comes from `@uwusuite/design` as painted poses
+([nyu.md](https://github.com/MinifyX/UwUSuite-Design/blob/main/docs/nyu.md)),
+loaded with `loadNyuPoses('/nyu/', { app: 'notiz' })`; `notiz` is the app pose.
+The setup uses the scenes `welcome`, `wartet`, `done`, `puzzled` and `goodbye`,
+and no Nyu at all on errors. The poses are fixed artwork with a white sticker
+edge, which keeps them readable on the dark `#0e0b11` ground.
 
-- **Sticker style**, unchanged across the suite. Plum outlines `#4B1D3F`, pink
-  body `#FF6FA6`, light page `#FFB8D3`, pastel props, a white die-cut edge.
-  These are fixed artwork and stay the same in dark mode; the white edge is what
-  keeps the outlines readable on a `#0e0b11` ground.
+The vector notebook Nyu below (`NyuFace`, ears, pencil, the scene list,
+greetings) is the legacy Tauri editor `apps/desktop` on Design 1.17 only.
+
 - **App icon** (website, GitHub, macOS Dock): since Design 2.9 the suite's
   sticker icon without Nyu (`brand/uwunotes-app-icon.svg`): a spiral pad with
   code lines and a pencil on the pastel tile. On macOS the tile sits inside
   Apple's icon grid (`uwu-icons` does that).
 - **The tile.** Every UwU app's icon for the website and GitHub sits on
   UwUMail's pastel pink tile (`#FFF3F8` to `#FFD3E5`), never another colour.
-  Each one gets sparkles and a heart, arranged differently around it.
 - **Taskbar icon.** On the Windows taskbar, in the setup and in Linux menus
   the sticker stands alone, no tile (`brand/uwunotes-taskbar-icon.svg`, also
   `uwunotes-symbol.svg` for the title bars). Since Design 2.9 both icons are
@@ -170,13 +169,9 @@ behind the right ear. The cover is the face: UwU eyes, `w` mouth, blush.
   small cut yet, so the 16 and 24 px frames use the same file.
   `node scripts/icons.mjs` runs the suite's `uwu-icons` on them, which also
   builds the Mac icon.
-- **The face** is the package's `NyuFace`; the notebook, its ears, the pencil
-  and the paw are drawn here.
-- **Sources** in `brand/` (icon, symbol, mono symbol) and
-  `apps/desktop/src/components/nyu/` (React).
+- **Sources** in `brand/` (app icon, taskbar icon, symbol).
 
-**Scenes** (`NyuScene`, 320 × 220), for the empty states a text editor actually
-has:
+**Legacy editor scenes** (`apps/desktop`, `NyuScene`, 320 × 220):
 
 | Scene         | When                                                 |
 | ------------- | ---------------------------------------------------- |
@@ -252,15 +247,12 @@ not a grey box with a progress bar in it. `apps/setup` is the same Tauri and the
 same React as the editor: one window, 460 × 640, not resizable, its own title
 bar, `--uwu-canvas` behind everything and the same type scale. It imports
 `@uwusuite/design/plain.css` (tokens, UwU Sans, Nyu) rather than copying values
-out of it, and it imports Nyu herself
-out of `apps/desktop/src/components/nyu` rather than redrawing her — a second
-copy of the cat is a cat that slowly stops looking like the app's.
+out of it, and Nyu is the package's painted poses (`NyuScene`), copied into
+`public/nyu/` by `scripts/build-setup.mjs` from `UWUNOTES_NYU_DIR`. Without
+that directory the setup simply shows no Nyu.
 
-- **Same scenes, same size.** The 320 × 220 canvas the editor uses, so she
-  stands at the same height here, in the editor and in UwUSSH. The waiting
-  screen is the editor's own `startup` scene, unchanged. Working, done,
-  uninstall and goodbye are composed here out of her primitives: pages flying
-  into a carton, a spiral pad, a star or two.
+- **Scenes.** Welcome, `wartet` while working, `done`, `puzzled` before an
+  uninstall and `goodbye` after it. The title bar shows the app symbol.
 - **Dark, always.** `data-theme="dark"` is in the HTML, so the first paint is
   already dark and no script decides it. There is no light setting: the setup
   runs once, and a colour scheme to choose is a question nobody came here to
@@ -269,8 +261,7 @@ copy of the cat is a cat that slowly stops looking like the app's.
   the app, through the same `data-motion` attribute the suite's CSS reads. Nyu holds
   still when the machine asks for that.
 - **Failure is plain.** The warning rule above, applied to the one window where it is
-  easiest to get wrong: the failure scene is Nyu looking sorry, her shadow and
-  one dropped page — no stars, no hearts, no hopping. The heading says what
+  easiest to get wrong: the failure screen has no Nyu at all. The heading says what
   went wrong, the line under it says what to do, and Windows' own message sits below that in the muted
   colour. Nothing playful appears anywhere near a disk that is full.
 - **Sound is on, with a switch in the title bar.** The editor's rule reversed,
