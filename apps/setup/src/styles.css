@@ -12,9 +12,9 @@
  * already right, and there is nothing here to switch it with: the window lives
  * for a minute and has no settings of its own.
  *
- * Nyu's animations belong to `nyu.css`, which she imports herself. What is
- * below are the four the installer adds — the fade between screens, the pop on
- * the finish, and the hop and the toss in the working scene. Motion off is
+ * Nyu's float belongs to the suite's `nyu.css`. What is below are the two
+ * the installer adds — the fade between screens and the pop on the finish.
+ * Motion off is
  * handled by the suite's `base.css` against `[data-motion='reduced']`, which
  * `main.tsx` sets; nothing here uses `!important`, so nothing here escapes it.
  */
@@ -111,6 +111,11 @@ input[type='checkbox'] {
   gap: 9px;
 }
 
+.titlebar-symbol {
+  width: 20px;
+  height: 20px;
+}
+
 .titlebar-wordmark {
   font-size: 13px;
   font-weight: 700;
@@ -196,13 +201,11 @@ input[type='checkbox'] {
 
 .setup-scene {
   display: block;
-  width: 292px;
-  max-width: 100%;
-  /* `DoneScene` wraps the canvas in the element that pops, and a block inside
+  height: 180px;
+  width: auto;
+  /* `DoneScene` wraps the picture in the element that pops, and a block inside
      a block is left-aligned however centred its parent is. */
   margin-inline: auto;
-  /* Nyu's ears and stars sit outside the viewBox on purpose. */
-  overflow: visible;
 }
 
 .stage-title {
@@ -418,7 +421,7 @@ input[type='checkbox'] {
   cursor: text;
 }
 
-/* ── The installer's own four animations ───────────────── */
+/* ── The installer's own two animations ────────────────── */
 
 .setup-fade {
   animation: setup-fade var(--uwu-duration-enter) var(--uwu-ease-out);
@@ -427,18 +430,6 @@ input[type='checkbox'] {
 .setup-pop {
   width: 100%;
   animation: setup-pop var(--uwu-duration-reveal) var(--uwu-ease-spring);
-}
-
-.setup-hop {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
-  animation: setup-hop 1.1s cubic-bezier(0.3, 0.7, 0.4, 1) infinite;
-}
-
-.setup-toss {
-  transform-box: fill-box;
-  opacity: 0;
-  animation: setup-toss 1.65s cubic-bezier(0.45, 0, 0.55, 1) infinite;
 }
 
 @keyframes setup-fade {
@@ -463,43 +454,6 @@ input[type='checkbox'] {
   }
 }
 
-@keyframes setup-hop {
-  0%,
-  100% {
-    transform: translateY(0) scale(1, 1);
-  }
-  15% {
-    transform: translateY(0) scale(1.06, 0.92);
-  }
-  45% {
-    transform: translateY(-9%) scale(0.97, 1.04);
-  }
-  75% {
-    transform: translateY(0) scale(1.03, 0.97);
-  }
-}
-
-/* Start, over the box, landed. The page fades out rather than stopping dead. */
-@keyframes setup-toss {
-  0% {
-    opacity: 0;
-    transform: translate(0, 0) rotate(0);
-  }
-  10% {
-    opacity: 1;
-  }
-  50% {
-    transform: translate(62px, -58px) rotate(24deg);
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(128px, 36px) rotate(40deg) scale(0.8);
-  }
-}
-
 /*
  * `main.tsx` writes `data-motion` and `tokens.css` acts on it, which covers the
  * window. This is for the moment before the script has run, and for a page
@@ -507,12 +461,7 @@ input[type='checkbox'] {
  */
 @media (prefers-reduced-motion: reduce) {
   .setup-fade,
-  .setup-pop,
-  .setup-hop {
+  .setup-pop {
     animation: none;
-  }
-
-  .setup-toss {
-    display: none;
   }
 }

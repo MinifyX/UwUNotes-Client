@@ -155,21 +155,21 @@ behind the right ear. The cover is the face: UwU eyes, `w` mouth, blush.
   body `#FF6FA6`, light page `#FFB8D3`, pastel props, a white die-cut edge.
   These are fixed artwork and stay the same in dark mode; the white edge is what
   keeps the outlines readable on a `#0e0b11` ground.
-- **App icon** (website, GitHub, macOS Dock). Built like UwUMail's, UwUSSH's
-  and UwURDP's: Nyu as a pink spiral notebook with cat ears, slightly tilted,
-  rings on the left, a darker elastic band on the right and a yellow pencil
-  tucked behind her right ear. The cover is the face, with two ruled lines
-  below. A small star top left, the heart bottom right, a big star bottom left.
-  On macOS the tile sits inside Apple's icon grid (`uwu-icons` does that).
+- **App icon** (website, GitHub, macOS Dock): since Design 2.9 the suite's
+  sticker icon without Nyu (`brand/uwunotes-app-icon.svg`): a spiral pad with
+  code lines and a pencil on the pastel tile. On macOS the tile sits inside
+  Apple's icon grid (`uwu-icons` does that).
 - **The tile.** Every UwU app's icon for the website and GitHub sits on
   UwUMail's pastel pink tile (`#FFF3F8` to `#FFD3E5`), never another colour.
   Each one gets sparkles and a heart, arranged differently around it.
 - **Taskbar icon.** On the Windows taskbar, in the setup and in Linux menus
-  Nyu stands alone: upright, no tile, white die-cut edge, the notebook with
-  heavier outlines, rings and pencil, so it reads as notes; the ears say Nyu
-  (`brand/uwunotes-taskbar-icon.svg`). At 16 and 24 px a simplified cut takes
-  over (`uwunotes-taskbar-icon-small.svg`). `node scripts/icons.mjs` runs the
-  suite's `uwu-icons` on these three, which also builds the Mac icon.
+  the sticker stands alone, no tile (`brand/uwunotes-taskbar-icon.svg`, also
+  `uwunotes-symbol.svg` for the title bars). Since Design 2.9 both icons are
+  the suite's sticker icons (spiral pad with code lines and a pencil, soft
+  pink), copied from UwUSuite-Design `brand/app-icons-v2/icons/`. There is no
+  small cut yet, so the 16 and 24 px frames use the same file.
+  `node scripts/icons.mjs` runs the suite's `uwu-icons` on them, which also
+  builds the Mac icon.
 - **The face** is the package's `NyuFace`; the notebook, its ears, the pencil
   and the paw are drawn here.
 - **Sources** in `brand/` (icon, symbol, mono symbol) and

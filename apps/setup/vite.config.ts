@@ -5,25 +5,17 @@ import { defineConfig } from 'vite';
 // run at once, and `strictPort` because `tauri.conf.json` names this port: a
 // silent move to 1432 would leave the setup window pointing at nothing.
 //
-// Nyu is imported straight out of the editor's source tree instead of being
-// copied here, which is the only unusual thing in this file — see `fs.allow`
-// and `dedupe` below.
+// The title bar's symbol is imported from the repository's brand/ folder,
+// which is the only unusual thing in this file — see `fs.allow` below.
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
-  resolve: {
-    // Nyu is compiled from `apps/desktop/src`, whose `react` resolves against
-    // that package's `node_modules`. pnpm links the same React into both, so
-    // this is insurance rather than a fix — two Reacts in one page fail as
-    // broken hooks, a long way from the import that caused them.
-    dedupe: ['react', 'react-dom'],
-  },
   server: {
     port: 1431,
     strictPort: true,
-    // Nyu lives outside this package, and the dev server refuses to serve a
+    // brand/ lies outside this package, and the dev server refuses to serve a
     // file above its root without being told.
-    fs: { allow: ['..'] },
+    fs: { allow: ['../..'] },
     watch: {
       ignored: ['**/src-tauri/**', '**/target/**'],
     },
