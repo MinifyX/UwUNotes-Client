@@ -6785,7 +6785,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-desktop"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "fontdb",
  "objc2",
@@ -6814,7 +6814,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-fs"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "chardetng",
  "digest 0.10.7",
@@ -6837,7 +6837,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-git"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "serde",
  "tracing",
@@ -6845,7 +6845,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-history"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -6857,14 +6857,14 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-opened"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "url",
 ]
 
 [[package]]
 name = "uwunotes-remote"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "chacha20poly1305",
  "encoding_rs",
@@ -6892,7 +6892,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-run"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "libc",
  "serde",
@@ -6901,7 +6901,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-search"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -6910,7 +6910,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-session"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "serde",
  "serde_json",
@@ -6920,7 +6920,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-setup"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "semver",
  "serde",
@@ -6936,7 +6936,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-text"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "html-escape",
  "percent-encoding",
@@ -6948,7 +6948,7 @@ dependencies = [
 
 [[package]]
 name = "uwunotes-update"
-version = "1.0.3"
+version = "1.0.4"
 dependencies = [
  "base64 0.22.1",
  "minisign-verify 0.2.5",
