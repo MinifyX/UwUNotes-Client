@@ -16,13 +16,13 @@
  * same one button as everybody else rather than an install that starts on its
  * own. `silent` is honoured anyway, for the day that changes.
  *
- * **Failures are plain.** `scenes.tsx` has a drawing for it and `texts.ts` has
- * the words, and neither is funny. The rule is the editor's: Nyu may be pleased
- * when something worked, and says nothing clever when it did not.
+ * **Failures are plain.** No Nyu on that screen, only the words from
+ * `texts.ts`, and they are not funny. The suite's rule: Nyu may be pleased when
+ * something worked, and stays away when it did not.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Nyu } from '../../desktop/src/components/nyu/Nyu';
+import symbol from '../../../brand/uwunotes-symbol.svg';
 import {
   api,
   toSetupError,
@@ -32,14 +32,7 @@ import {
   type SetupError,
   type SetupState,
 } from './api';
-import {
-  DoneScene,
-  FailedScene,
-  GoodbyeScene,
-  UninstallScene,
-  WaitingScene,
-  WorkingScene,
-} from './scenes';
+import { DoneScene, GoodbyeScene, UninstallScene, WaitingScene, WorkingScene } from './scenes';
 import { chirp } from './sound';
 import { fill, texts, textsFor, type Texts } from './texts';
 
@@ -92,7 +85,14 @@ function TitleBar({
   return (
     <header className="titlebar" data-tauri-drag-region>
       <span className="titlebar-brand" data-tauri-drag-region>
-        <Nyu size={20} blink={false} title="UwUNotes" />
+        {/* The app icon's symbol, as in every suite title bar since Design 2.0. */}
+        <img
+          className="titlebar-symbol"
+          src={symbol}
+          alt=""
+          draggable={false}
+          data-tauri-drag-region
+        />
         <span className="titlebar-wordmark" data-tauri-drag-region>
           <span>UwU</span>Notes
         </span>
@@ -135,8 +135,8 @@ function TitleBar({
   );
 }
 
-/** Nyu, a headline and at most one sentence. Every screen opens with one. */
-function Stage({ scene, title, body }: { scene: ReactNode; title: string; body?: string }) {
+/** Nyu, a headline and at most one sentence. Every screen opens with one; a failure has no Nyu. */
+function Stage({ scene, title, body }: { scene?: ReactNode; title: string; body?: string }) {
   return (
     <div className="stage setup-fade">
       {scene}
@@ -505,11 +505,7 @@ export function App() {
   const error = failure ?? { kind: 'other' as const, message: '' };
   return shell(
     <>
-      <Stage
-        scene={<FailedScene />}
-        title={t.errorTitles[error.kind]}
-        body={t.errorBodies[error.kind]}
-      />
+      <Stage title={t.errorTitles[error.kind]} body={t.errorBodies[error.kind]} />
       {/* English and technical, straight from the engine: the sentence above is
           for the user, this line is for whoever they forward it to. */}
       {error.message ? <p className="error-message">{error.message}</p> : null}

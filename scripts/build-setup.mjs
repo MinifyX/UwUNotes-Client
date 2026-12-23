@@ -225,6 +225,19 @@ function checkArm64(bundle) {
 if (platform === 'darwin' && !native) checkArm64(payload);
 
 console.log('\n▸ Packing it into the setup');
+// Nyu's painted poses for the setup's page, from the same folder the native
+// editor embeds (UWUNOTES_NYU_DIR, the private Nyu repo's assets/). Without it
+// the setup shows no Nyu, as on a fork.
+const nyu = join(root, 'apps/setup/public/nyu');
+rmSync(nyu, { recursive: true, force: true });
+if (process.env.UWUNOTES_NYU_DIR) {
+  mkdirSync(nyu, { recursive: true });
+  for (const file of readdirSync(process.env.UWUNOTES_NYU_DIR)) {
+    if (file.endsWith('.webp') || file === 'uwu.json') {
+      copyFileSync(join(process.env.UWUNOTES_NYU_DIR, file), join(nyu, file));
+    }
+  }
+}
 if (platform === 'darwin') {
   // The setup is an app of its own on a Mac — a bare executable in a disk
   // image is something Finder offers to open in a text editor. Bundling is off

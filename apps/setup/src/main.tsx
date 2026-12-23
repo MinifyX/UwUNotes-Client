@@ -5,7 +5,7 @@
  * needs and this does not:
  *
  * 1. **Stylesheets and the font** — `@uwusuite/design/plain.css` brings the
- *    suite's tokens, UwU Sans, the base rules and Nyu — imported so Vite packs
+ *    suite's tokens, UwU Sans, the base rules and Nyu's motion — imported so Vite packs
  *    them into the executable. A setup that asked the network for a typeface would be a setup
  *    that looks wrong on the machine that has no network yet.
  * 2. **Appearance before React.** `data-theme="dark"` is already on `<html>` in
@@ -21,6 +21,7 @@
 import '@uwusuite/design/plain.css';
 import './styles.css';
 
+import { loadNyuPoses } from '@uwusuite/design';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
@@ -33,6 +34,10 @@ document.documentElement.lang = isGerman ? 'de' : 'en';
 if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
   document.documentElement.dataset.motion = 'reduced';
 }
+
+// Nyu's painted poses come with the release build (`build-setup.mjs` copies
+// them from the private Nyu repo into public/nyu); without them, no Nyu.
+void loadNyuPoses('/nyu/', { app: 'notiz' });
 
 const container = document.getElementById('root');
 if (!container) throw new Error('#root is missing from index.html');
