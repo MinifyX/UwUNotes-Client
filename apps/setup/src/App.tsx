@@ -86,7 +86,13 @@ function TitleBar({
     <header className="titlebar" data-tauri-drag-region>
       <span className="titlebar-brand" data-tauri-drag-region>
         {/* The app icon's symbol, as in every suite title bar since Design 2.0. */}
-        <img className="titlebar-symbol" src={symbol} alt="" />
+        <img
+          className="titlebar-symbol"
+          src={symbol}
+          alt=""
+          draggable={false}
+          data-tauri-drag-region
+        />
         <span className="titlebar-wordmark" data-tauri-drag-region>
           <span>UwU</span>Notes
         </span>
