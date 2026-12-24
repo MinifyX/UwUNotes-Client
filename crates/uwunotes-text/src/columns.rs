@@ -261,7 +261,7 @@ pub fn totals<'a>(texts: impl IntoIterator<Item = &'a str>) -> Option<Totals> {
     let values: Vec<f64> = texts.into_iter().flat_map(numbers_in).collect();
     let count = values.len();
     let sum: f64 = values.iter().sum();
-    (count > 0).then(|| Totals {
+    (count > 0).then_some(Totals {
         sum,
         average: sum / count as f64,
         count,

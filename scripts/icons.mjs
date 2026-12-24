@@ -12,7 +12,8 @@
 //   as icons/macos/icon-1024.png to look at,
 // - the taskbar, window and Linux icons from brand/uwunotes-taskbar-icon.svg,
 //   (the sticker icons of Design 2.7+ have no small cut yet, so the 16 and
-//   24 px ICO frames come from the same file).
+//   24 px ICO frames come from the same file),
+// - the iOS and Android sets (--mobile) from the app icon again.
 //
 // Run from apps/setup, the one app on the current @uwusuite/design; the
 // icons still land in apps/desktop/src-tauri/icons, where the setup, the
@@ -27,7 +28,17 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'apps/desktop/src-tauri/icons');
 execFileSync(
   'pnpm',
-  ['exec', 'uwu-icons', '--brand', join(root, 'brand'), '--name', 'uwunotes', '--out', out],
+  [
+    'exec',
+    'uwu-icons',
+    '--brand',
+    join(root, 'brand'),
+    '--name',
+    'uwunotes',
+    '--mobile',
+    '--out',
+    out,
+  ],
   {
     cwd: join(root, 'apps/setup'),
     stdio: 'inherit',
